@@ -1,11 +1,14 @@
 import Link from "next/link";
 import { LogoutButton } from "@/components/admin/LogoutButton";
+import { requireStaffPage } from "@/lib/staff-session";
 
-export default function DeliveryDashboardLayout({
+export default async function DeliveryDashboardLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  await requireStaffPage("delivery");
+
   return (
     <div className="min-h-screen pt-16 md:pt-20">
       <div className="border-b border-line bg-paper">

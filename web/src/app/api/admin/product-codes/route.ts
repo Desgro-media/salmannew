@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { findCodeConflicts } from "@/lib/product-codes";
+import { requireStaff } from "@/lib/staff-session";
 
 // Access is enforced by proxy.ts, which guards /api/admin/:path* — same as the
 // other admin routes.
@@ -24,6 +25,9 @@ const bodySchema = z.object({
 });
 
 export async function POST(request: Request) {
+  const staff = await requireStaff(request, "admin", { record: false });
+  if (staff instanceof NextResponse) return staff;
+
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ error: "Nothing to check." }, { status: 400 });

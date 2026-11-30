@@ -9,7 +9,9 @@ import { formatDeliveryDate, formatPrice } from "@/lib/format";
 import { notifyOwnerAfterResponse, reportPurchaseAfterResponse } from "@/lib/payments";
 import { sendToPostbridgeAfterResponse } from "@/lib/postbridge-orders";
 import { metaCapiConfig, readBrowserSignals } from "@/lib/meta-capi";
-import { orderPayloadSchema } from "@/lib/order-schema";
+import { orderPayloadSchema, overLimitMessage } from "@/lib/order-schema";
+import { rateLimit } from "@/lib/rate-limit";
+import { requestIp } from "@/lib/request-ip";
 import { createRazorpayOrder, razorpayKeyId, toPaise } from "@/lib/razorpay";
 import { verifyCustomerSessionToken, CUSTOMER_SESSION_COOKIE_NAME } from "@/lib/customer-auth";
 import type { CustomerDetails } from "@/lib/types";
@@ -36,17 +38,21 @@ import type { CustomerDetails } from "@/lib/types";
  * door, when the courier marks it delivered (see codPaymentChange).
  */
 export async function POST(request: Request) {
-  const json = await request.json();
+  const json = await request.json().catch(() => null);
   const parsed = orderPayloadSchema.safeParse(json);
 
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "Missing items or customer details." },
+      { error: overLimitMessage(parsed.error.issues) ?? "Missing items or customer details." },
       { status: 400 },
     );
   }
 
   const { items, customer, paymentMethod } = parsed.data;
+
+  const ip = requestIp(request);
+  const limited = await rateLimit(["orderIp", ip]);
+  if (limited) return limited;
 
   const cookieStore = await cookies();
   const sessionToken = cookieStore.get(CUSTOMER_SESSION_COOKIE_NAME)?.value;
@@ -183,6 +189,14 @@ export async function POST(request: Request) {
     if (badContact) {
       return NextResponse.json({ error: badContact }, { status: 400 });
     }
+
+    // Counted only for an order that is otherwise about to be placed. The phone
+    // is reduced to its last ten digits so +91 or spacing cannot dodge the count.
+    const codLimited = await rateLimit(
+      ["codIp", ip],
+      ["codPhone", customer.phone.replace(/\D/g, "").slice(-10)],
+    );
+    if (codLimited) return codLimited;
 
     const codFee = settings.codFee;
     const total = subtotal + shipping + codFee;

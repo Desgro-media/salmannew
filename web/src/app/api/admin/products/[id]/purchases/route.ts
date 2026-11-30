@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getPurchaseStatsForProduct, SOLD_ORDER_FILTER } from "@/lib/purchase-stats";
+import { requireStaff } from "@/lib/staff-session";
 
 const PAGE_SIZE = 20;
 
@@ -8,6 +9,9 @@ export async function GET(
   request: Request,
   context: { params: Promise<{ id: string }> },
 ) {
+  const staff = await requireStaff(request, "admin");
+  if (staff instanceof NextResponse) return staff;
+
   const { id } = await context.params;
   const { searchParams } = new URL(request.url);
   const page = Math.max(1, Number(searchParams.get("page") ?? "1") || 1);

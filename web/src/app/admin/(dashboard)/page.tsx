@@ -14,6 +14,7 @@ import { DeleteProductButton } from "@/components/admin/DeleteProductButton";
 import { SalesBreakdown, type SoldProduct } from "@/components/admin/SalesBreakdown";
 import { ProductActiveToggle } from "@/components/admin/ProductActiveToggle";
 import { categoryLabel } from "@/lib/shop-filters";
+import { requireStaffPage } from "@/lib/staff-session";
 
 function priceRange(sizes: { price: number }[]): { min: number; max: number } {
   const prices = sizes.map((s) => s.price);
@@ -23,6 +24,8 @@ function priceRange(sizes: { price: number }[]): { min: number; max: number } {
 export const dynamic = "force-dynamic";
 
 export default async function AdminProductsPage() {
+  await requireStaffPage("admin");
+
   const [rows, stats, salesLines, payments, notCounted] = await Promise.all([
     prisma.product.findMany({
       // Archived sizes are excluded so the price range shown here (and the

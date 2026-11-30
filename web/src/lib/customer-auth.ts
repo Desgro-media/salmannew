@@ -23,7 +23,7 @@ export async function createCustomerSessionToken(session: CustomerSession): Prom
 
 export async function verifyCustomerSessionToken(token: string): Promise<CustomerSession | null> {
   try {
-    const { payload } = await jwtVerify(token, getSecretKey());
+    const { payload } = await jwtVerify(token, getSecretKey(), { algorithms: ["HS256"] });
     if (
       typeof payload.sub !== "string" ||
       typeof payload.email !== "string" ||

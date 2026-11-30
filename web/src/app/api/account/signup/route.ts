@@ -8,9 +8,11 @@ import {
   CUSTOMER_SESSION_COOKIE_NAME,
   CUSTOMER_SESSION_COOKIE_MAX_AGE,
 } from "@/lib/customer-auth";
+import { rateLimit } from "@/lib/rate-limit";
+import { requestIp } from "@/lib/request-ip";
 
 export async function POST(request: Request) {
-  const json = await request.json();
+  const json = await request.json().catch(() => null);
   const parsed = signupSchema.safeParse(json);
 
   if (!parsed.success) {
@@ -21,6 +23,10 @@ export async function POST(request: Request) {
   }
 
   const { email, password, fullName } = parsed.data;
+
+  // Counted after validation, so a typo in the form does not use up a try.
+  const limited = await rateLimit(["signupIp", requestIp(request)]);
+  if (limited) return limited;
 
   const existing = await prisma.customer.findUnique({ where: { email } });
   if (existing) {

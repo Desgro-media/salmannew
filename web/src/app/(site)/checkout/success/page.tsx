@@ -61,9 +61,11 @@ export default async function CheckoutSuccessPage({
           . Our delivery partner will call you before they arrive.
         </p>
       ) : (
+        // Says nothing about money or email: this page is only a URL, and no
+        // confirmation email is sent to the customer.
         <p className="mt-3 max-w-sm text-sm text-ink-soft">
-          A confirmation email is on its way. This is a demo checkout, so no
-          payment was captured and no email was actually sent.
+          We&rsquo;ll pack it and send it your way. Keep your order number handy
+          to track it.
         </p>
       )}
 

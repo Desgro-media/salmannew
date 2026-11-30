@@ -1,11 +1,14 @@
 import { ProductForm } from "@/components/admin/ProductForm";
 import { getLinkableProducts } from "@/lib/admin-products";
+import { requireStaffPage } from "@/lib/staff-session";
 
 // Reads the catalogue for the gift-set "What's inside" picker, so it must not
 // be frozen at build time.
 export const dynamic = "force-dynamic";
 
 export default async function NewProductPage() {
+  await requireStaffPage("admin");
+
   const catalog = await getLinkableProducts();
   return (
     <div>

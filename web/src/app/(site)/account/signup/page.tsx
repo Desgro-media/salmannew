@@ -5,11 +5,12 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Input";
+import { safeRedirectPath } from "@/lib/safe-redirect";
 
 function SignupForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectTo = searchParams.get("redirect") || "/account";
+  const redirectTo = safeRedirectPath(searchParams.get("redirect"));
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");

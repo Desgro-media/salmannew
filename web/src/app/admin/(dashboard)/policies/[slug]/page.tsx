@@ -6,10 +6,13 @@ import { formatPolicyDate, isPolicySlug, POLICY_PAGES } from "@/lib/policies/pag
 import { placeholderValues } from "@/lib/policies/placeholders";
 import { getPolicy } from "@/lib/policies/store";
 import { getStoreSettings } from "@/lib/store-settings";
+import { requireStaffPage } from "@/lib/staff-session";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminPolicyPage({ params }: { params: Promise<{ slug: string }> }) {
+  await requireStaffPage("admin");
+
   const { slug } = await params;
   if (!isPolicySlug(slug)) notFound();
 

@@ -1,4 +1,9 @@
 import { z } from "zod";
+
+// This file reaches the browser, where Zod would otherwise test whether it may
+// use eval. The Content-Security-Policy forbids it, and though Zod copes, each
+// test is reported as a violation and would bury a real one.
+z.config({ jitless: true });
 import type { SetItem } from "./types";
 
 // What's inside a gift set. Stored as a JSON column, so this schema is the only

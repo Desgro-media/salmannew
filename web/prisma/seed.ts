@@ -13,6 +13,18 @@ async function seedSuperadmin() {
     );
   }
 
+  // The old example password is public along with this repository, so it and any
+  // short one are only allowed for a database on this machine.
+  if (password.length < 12 || password === "change-me-before-seeding") {
+    const host = new URL(process.env.DATABASE_URL ?? "").hostname;
+    if (!["localhost", "127.0.0.1", "[::1]"].includes(host)) {
+      throw new Error(
+        "SEED_SUPERADMIN_PASSWORD must be your own password of at least 12 characters.",
+      );
+    }
+    console.warn("Weak SEED_SUPERADMIN_PASSWORD: allowed for a local database only.");
+  }
+
   const passwordHash = await bcrypt.hash(password, 12);
 
   await prisma.admin.upsert({

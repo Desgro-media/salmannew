@@ -2,12 +2,15 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { ProductForm } from "@/components/admin/ProductForm";
 import { getLinkableProducts } from "@/lib/admin-products";
+import { requireStaffPage } from "@/lib/staff-session";
 
 export default async function EditProductPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await requireStaffPage("admin");
+
   const { id } = await params;
   const product = await prisma.product.findUnique({
     where: { id },

@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { DeliveryBoyForm } from "@/components/admin/DeliveryBoyForm";
 import { DeleteDeliveryBoyButton } from "@/components/admin/DeleteDeliveryBoyButton";
+import { requireStaffPage } from "@/lib/staff-session";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +12,8 @@ const dateFormatter = new Intl.DateTimeFormat("en-IN", {
 });
 
 export default async function DeliveryBoysPage() {
+  await requireStaffPage("admin");
+
   const deliveryBoys = await prisma.admin.findMany({
     where: { role: "DELIVERY" },
     orderBy: { createdAt: "desc" },

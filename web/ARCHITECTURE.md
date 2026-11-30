@@ -219,20 +219,15 @@ The schema's `datasource` block has **no `url = env(...)`** — on purpose (comm
 Hand-rolled, no third-party auth library. `src/lib/auth.ts`:
 
 - **Passwords**: `bcryptjs`, cost factor `12` (`hashPassword`/`verifyPassword`).
-- **Session token**: JWT via `jose`, `HS256`, signed with `SESSION_SECRET`. Claims: `sub` = `Admin.id`, `email`, `role` (`"ADMIN" | "SUPERADMIN"`), 7-day expiry.
+- **Session token**: JWT via `jose`, `HS256`, signed with `SESSION_SECRET`. Claims: `sub` = `Admin.id`, `email`, `role` (`"ADMIN" | "SUPERADMIN" | "DELIVERY"`), `pv` (fingerprint of the password hash), 7-day expiry.
 - **Cookie**: name `sp_admin_session`, `httpOnly`, `secure` in production, `sameSite: "lax"`, 7-day `maxAge`.
-- **`verifySessionToken`** never throws — invalid/expired/malformed tokens just resolve to `null`.
+- **`verifySessionToken`** checks signature, expiry and shape only. Anything that grants access uses **`resolveStaffSession`** (`lib/staff-session.ts`), which also requires the account to still exist with the same role and password. Deleting an account or changing its password signs it out on the next request.
+- **`SESSION_SECRET`** must be random and at least 32 characters. If production still has the old public example value, the signing key is derived from it plus `DATABASE_URL`, so sign-in keeps working and tokens still cannot be forged. Set a real one anyway.
 
-### Route protection — `src/proxy.ts`
+### Route protection — two locks
 
-Next.js 16 renamed `middleware.ts` to `proxy.ts` (same mechanism, new filename/export name). This is the **only** access-control layer:
-
-```ts
-const PUBLIC_PATHS = new Set(["/admin/login", "/api/admin/login"]);
-matcher: ["/admin/:path*", "/api/admin/:path*"]
-```
-
-Any `/admin/*` or `/api/admin/*` request not in `PUBLIC_PATHS` must present a valid `sp_admin_session` cookie, or: API paths get `401`, page paths get redirected to `/admin/login`.
+1. `src/proxy.ts` (Next.js 16's name for middleware) guards `/admin/*`, `/api/admin/*`, `/delivery/*` and `/api/delivery/*` by reading the token only. Only the login pages and login APIs are public. API paths get `401`/`403`, page paths are redirected.
+2. The account itself is checked next to the data: every staff API handler calls `requireStaff(request, area)`, and **every dashboard page** (and both layouts) calls `requireStaffPage(area)` first. **A new staff route or page must call it too** — without it, a deleted account keeps access until its token expires. A layout check alone is not enough, because layouts do not run again between pages. `requireStaff` also writes any non-GET request to the audit log.
 
 ### Login flow
 
@@ -241,6 +236,19 @@ Any `/admin/*` or `/api/admin/*` request not in `PUBLIC_PATHS` must present a va
 3. On success: `createSessionToken(...)`, set as the `sp_admin_session` cookie, respond `200 { email, role }`.
 4. **If `SESSION_SECRET` is missing**, token signing throws — this is caught and returned as a `500` ("Server misconfiguration") rather than a `401`. This was a deliberate fix (see commit `f2c59ee`): previously a missing env var surfaced to the admin as a misleading "Invalid credentials" instead of a config error.
 5. Logout: `LogoutButton` → `POST /api/admin/logout` → deletes the cookie → redirect to `/admin/login`.
+
+### Other protections
+
+| What | Where | Notes |
+|---|---|---|
+| Attempt limits | `lib/rate-limit.ts` (`RateLimit` table) | All figures are in `LIMITS`. Covers the three logins, signup, order tracking, checkout, COD (per address and per phone), reviews and photo uploads. A browser that has signed in to a staff account before skips the email-wide limit (`lib/trusted-device.ts`). Fails open if the table cannot be written. To unblock everyone at once: `DELETE FROM "RateLimit";` |
+| Audit log | `lib/audit.ts` (`AuditLog` table) | Staff sign-ins (ok, failed, blocked) and every staff change: who, method, path, address, time. No screen yet; read it with `npx prisma studio` or SQL. Never trimmed automatically. |
+| Security headers | `next.config.ts` | CSP, no framing, nosniff, referrer, permissions, HSTS. **A new outside *script* must be added to the CSP**, or the browser blocks it. Sending data, images, frames and form posts are open to any https address on purpose (Meta pixel gateways and bank/UPI pages). The shipping-label route has a framing rule only. Inline script is still allowed. |
+| Uploads | `lib/image-type.ts` | Type comes from the file's first bytes, never its name or declared type. No SVG. Product images up to 20 MB (Vercel's own request limit is lower). |
+| Redirects | `lib/safe-redirect.ts` | `?redirect=` may only point at a path on this site. |
+| Order limits | `lib/order-schema.ts` | Up to 999 of an item and 100 different items per order. An over-long entry gets a message naming the field. |
+
+The client address behind the limits comes from `x-forwarded-for`, which Vercel sets itself. On another host, put it behind a proxy that overwrites that header.
 
 ---
 

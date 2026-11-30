@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { revalidateStorefront } from "@/lib/revalidate";
 import { isPolicySlug, MAX_POLICY_BODY, MAX_POLICY_SUMMARY } from "@/lib/policies/pages";
 import { unknownPlaceholders } from "@/lib/policies/placeholders";
+import { requireStaff } from "@/lib/staff-session";
 
 // Authentication is handled upstream by proxy.ts, which covers /api/admin/* and
 // rejects both unauthenticated requests and DELIVERY-role sessions.
@@ -21,6 +22,9 @@ type Context = { params: Promise<{ slug: string }> };
 const notFound = () => NextResponse.json({ error: "There is no such policy." }, { status: 404 });
 
 export async function PUT(request: Request, context: Context) {
+  const staff = await requireStaff(request, "admin");
+  if (staff instanceof NextResponse) return staff;
+
   const { slug } = await context.params;
   if (!isPolicySlug(slug)) return notFound();
 
@@ -63,7 +67,10 @@ export async function PUT(request: Request, context: Context) {
 }
 
 /** Restores the default text by forgetting the saved one. */
-export async function DELETE(_request: Request, context: Context) {
+export async function DELETE(request: Request, context: Context) {
+  const staff = await requireStaff(request, "admin");
+  if (staff instanceof NextResponse) return staff;
+
   const { slug } = await context.params;
   if (!isPolicySlug(slug)) return notFound();
 

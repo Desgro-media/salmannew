@@ -3,14 +3,18 @@ import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { hashPassword } from "@/lib/auth";
+import { requireStaff } from "@/lib/staff-session";
 
 const createSchema = z.object({
   name: z.string().trim().min(1).max(100),
-  email: z.string().trim().email(),
-  password: z.string().min(8, "Password must be at least 8 characters."),
+  email: z.string().trim().max(254).email(),
+  password: z.string().min(8, "Password must be at least 8 characters.").max(1000),
 });
 
 export async function POST(request: Request) {
+  const staff = await requireStaff(request, "admin");
+  if (staff instanceof NextResponse) return staff;
+
   const parsed = createSchema.safeParse(await request.json().catch(() => null));
 
   if (!parsed.success) {

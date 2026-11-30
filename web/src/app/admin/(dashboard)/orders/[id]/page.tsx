@@ -9,6 +9,7 @@ import { ShippingPanel } from "@/components/admin/ShippingPanel";
 import { OrderTimeline } from "@/components/orders/OrderTimeline";
 import { isPostbridgeEnabled } from "@/lib/postbridge";
 import { isShippable, loadShipment } from "@/lib/postbridge-orders";
+import { requireStaffPage } from "@/lib/staff-session";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,8 @@ export default async function AdminOrderDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await requireStaffPage("admin");
+
   const { id } = await params;
 
   const order = await prisma.order.findUnique({

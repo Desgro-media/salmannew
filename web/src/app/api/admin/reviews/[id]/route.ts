@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
+import { requireStaff } from "@/lib/staff-session";
 
 // Auth is enforced by proxy.ts, which guards /api/admin/:path* — same as the
 // other admin routes in this app.
@@ -12,6 +13,9 @@ export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const staff = await requireStaff(request, "admin");
+  if (staff instanceof NextResponse) return staff;
+
   const { id } = await params;
   const parsed = patchSchema.safeParse(await request.json().catch(() => null));
 
@@ -39,9 +43,12 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const staff = await requireStaff(request, "admin");
+  if (staff instanceof NextResponse) return staff;
+
   const { id } = await params;
 
   const existing = await prisma.review.findUnique({

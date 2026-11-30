@@ -8,9 +8,11 @@ import {
   CUSTOMER_SESSION_COOKIE_NAME,
   CUSTOMER_SESSION_COOKIE_MAX_AGE,
 } from "@/lib/customer-auth";
+import { clearRateLimit, rateLimit } from "@/lib/rate-limit";
+import { requestIp } from "@/lib/request-ip";
 
 export async function POST(request: Request) {
-  const json = await request.json();
+  const json = await request.json().catch(() => null);
   const parsed = loginSchema.safeParse(json);
 
   if (!parsed.success) {
@@ -18,11 +20,23 @@ export async function POST(request: Request) {
   }
 
   const { email, password } = parsed.data;
+
+  const ip = requestIp(request);
+  const pair = `${ip}|${email}`;
+  const limited = await rateLimit(
+    ["customerLoginIp", ip],
+    ["customerLoginPair", pair],
+    ["customerLoginEmail", email],
+  );
+  if (limited) return limited;
+
   const customer = await prisma.customer.findUnique({ where: { email } });
 
   if (!customer || !(await verifyPassword(password, customer.passwordHash))) {
     return NextResponse.json({ error: "Invalid credentials." }, { status: 401 });
   }
+
+  await clearRateLimit("customerLoginPair", pair);
 
   let token: string;
   try {

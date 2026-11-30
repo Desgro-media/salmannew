@@ -333,10 +333,16 @@ async function uploadFile(file: File): Promise<string> {
   const formData = new FormData();
   formData.set("file", file);
   const res = await fetch("/api/admin/uploads", { method: "POST", body: formData });
-  if (!res.ok) throw new Error("Upload failed.");
+  if (!res.ok) {
+    // The server says why (wrong type, too big), which is what the admin needs.
+    const body = await res.json().catch(() => null);
+    throw new Error(typeof body?.error === "string" ? body.error : UPLOAD_FAILED);
+  }
   const { url } = await res.json();
   return url;
 }
+
+const UPLOAD_FAILED = "Image upload failed. Please try again.";
 
 type FormErrors = Record<string, string>;
 
@@ -617,8 +623,8 @@ export function ProductForm({
     try {
       const urls = await Promise.all(Array.from(files).map(uploadFile));
       setValues((v) => ({ ...v, images: [...v.images, ...urls] }));
-    } catch {
-      setError("Image upload failed. Please try again.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : UPLOAD_FAILED);
     } finally {
       setUploading(false);
     }
@@ -631,8 +637,8 @@ export function ProductForm({
     try {
       const url = await uploadFile(file);
       updateSize(index, { image: url });
-    } catch {
-      setError("Image upload failed. Please try again.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : UPLOAD_FAILED);
     } finally {
       setUploading(false);
     }
