@@ -222,12 +222,12 @@ Hand-rolled, no third-party auth library. `src/lib/auth.ts`:
 - **Session token**: JWT via `jose`, `HS256`, signed with `SESSION_SECRET`. Claims: `sub` = `Admin.id`, `email`, `role` (`"ADMIN" | "SUPERADMIN" | "DELIVERY"`), `pv` (fingerprint of the password hash), 7-day expiry.
 - **Cookie**: name `sp_admin_session`, `httpOnly`, `secure` in production, `sameSite: "lax"`, 7-day `maxAge`.
 - **`verifySessionToken`** checks signature, expiry and shape only. Anything that grants access uses **`resolveStaffSession`** (`lib/staff-session.ts`), which also requires the account to still exist with the same role and password. Deleting an account or changing its password signs it out on the next request.
-- **`SESSION_SECRET`** must be random and at least 32 characters. In production the old example value from `.env.example` is refused, so nobody can sign in until it is replaced.
+- **`SESSION_SECRET`** must be random and at least 32 characters. If production still has the old public example value, the signing key is derived from it plus `DATABASE_URL`, so sign-in keeps working and tokens still cannot be forged. Set a real one anyway.
 
 ### Route protection — two locks
 
-1. `src/proxy.ts` (Next.js 16's name for middleware) guards `/admin/*`, `/api/admin/*`, `/delivery/*` and `/api/delivery/*`. Only the login pages, login APIs and logout APIs are public. API paths get `401`/`403`, page paths are redirected.
-2. Every staff API handler **also** calls `requireStaff(request, area)`, and both dashboard layouts call `requireStaffPage(area)`. **A new staff route must call it too** — do not rely on the proxy alone. `requireStaff` also writes any non-GET request to the audit log.
+1. `src/proxy.ts` (Next.js 16's name for middleware) guards `/admin/*`, `/api/admin/*`, `/delivery/*` and `/api/delivery/*` by reading the token only. Only the login pages and login APIs are public. API paths get `401`/`403`, page paths are redirected.
+2. The account itself is checked next to the data: every staff API handler calls `requireStaff(request, area)`, and **every dashboard page** (and both layouts) calls `requireStaffPage(area)` first. **A new staff route or page must call it too** — without it, a deleted account keeps access until its token expires. A layout check alone is not enough, because layouts do not run again between pages. `requireStaff` also writes any non-GET request to the audit log.
 
 ### Login flow
 
@@ -241,12 +241,12 @@ Hand-rolled, no third-party auth library. `src/lib/auth.ts`:
 
 | What | Where | Notes |
 |---|---|---|
-| Attempt limits | `lib/rate-limit.ts` (`RateLimit` table) | All figures are in `LIMITS`. Covers the three logins, signup, order tracking, checkout, COD (per address and per phone), reviews and photo uploads. Fails open if the table cannot be written. To unblock everyone at once: `DELETE FROM "RateLimit";` |
+| Attempt limits | `lib/rate-limit.ts` (`RateLimit` table) | All figures are in `LIMITS`. Covers the three logins, signup, order tracking, checkout, COD (per address and per phone), reviews and photo uploads. A browser that has signed in to a staff account before skips the email-wide limit (`lib/trusted-device.ts`). Fails open if the table cannot be written. To unblock everyone at once: `DELETE FROM "RateLimit";` |
 | Audit log | `lib/audit.ts` (`AuditLog` table) | Staff sign-ins (ok, failed, blocked) and every staff change: who, method, path, address, time. No screen yet; read it with `npx prisma studio` or SQL. Never trimmed automatically. |
-| Security headers | `next.config.ts` | CSP, no framing, nosniff, referrer, permissions, HSTS. **Adding any outside script, frame or API means adding it to the CSP**, or the browser blocks it. Inline script is still allowed (see the comment there). |
-| Uploads | `lib/image-type.ts` | Type comes from the file's first bytes, never its name or declared type. No SVG. |
+| Security headers | `next.config.ts` | CSP, no framing, nosniff, referrer, permissions, HSTS. **A new outside *script* must be added to the CSP**, or the browser blocks it. Sending data, images, frames and form posts are open to any https address on purpose (Meta pixel gateways and bank/UPI pages). The shipping-label route has a framing rule only. Inline script is still allowed. |
+| Uploads | `lib/image-type.ts` | Type comes from the file's first bytes, never its name or declared type. No SVG. Product images up to 20 MB (Vercel's own request limit is lower). |
 | Redirects | `lib/safe-redirect.ts` | `?redirect=` may only point at a path on this site. |
-| Order limits | `lib/order-schema.ts` | Up to 99 of an item and 50 different items per order. |
+| Order limits | `lib/order-schema.ts` | Up to 999 of an item and 100 different items per order. An over-long entry gets a message naming the field. |
 
 The client address behind the limits comes from `x-forwarded-for`, which Vercel sets itself. On another host, put it behind a proxy that overwrites that header.
 

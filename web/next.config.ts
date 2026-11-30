@@ -3,15 +3,22 @@ import path from "node:path";
 
 const isDev = process.env.NODE_ENV === "development";
 
-// What pages may load, and from where. The outside services here are Razorpay
-// (checkout), Meta (pixel), Google (the map on Contact) and Vercel Blob (uploaded
-// photos). Adding another one means listing it here, or the browser blocks it.
+// What pages may load, and from where. The strict part is which *scripts* may
+// load: this site's own, Razorpay (checkout) and Meta (pixel). A new outside
+// script has to be listed here, or the browser blocks it. The other firm rules
+// are that nobody may frame this site, and that plugins and a changed base
+// address are refused.
+//
+// Where pages may send data, fetch images and open frames is left open to any
+// https address on purpose, because those lists are not ours to know. The Meta
+// pixel's settings (changed inside Meta, with no deploy) add the servers it
+// reports to, and paying moves through bank, wallet and UPI app pages. A missing
+// entry would silently lose ad tracking or a sale.
 //
 // script-src still allows inline scripts: Next.js puts its own on every page, and
 // the alternative (a per-request nonce) would end page caching for the whole
-// shop. So this stops scripts loading from anywhere else, data being sent
-// anywhere else and the site being framed, but it is not a cure for injected
-// inline script. That is what rendering everything as text is for.
+// shop. So this is not a cure for injected inline script. That is what rendering
+// everything as text is for.
 //
 // Razorpay's and Meta's scripts have no integrity hash on purpose: both are
 // updated in place by their owners, and a pinned hash would break checkout.
@@ -19,13 +26,10 @@ const contentSecurityPolicy = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://*.razorpay.com https://connect.facebook.net`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://*.public.blob.vercel-storage.com https://*.razorpay.com https://www.facebook.com",
-  "media-src 'self' blob: https://*.public.blob.vercel-storage.com",
+  "img-src 'self' data: blob: https:",
+  "media-src 'self' blob: https:",
   "font-src 'self' data:",
-  `connect-src 'self'${isDev ? " ws:" : ""} https://*.razorpay.com https://www.facebook.com https://connect.facebook.net`,
-  // Deliberately open to any https address and to UPI app links: paying moves
-  // through bank and wallet pages that cannot be listed in advance, and a missed
-  // one is a lost sale. Who may frame *this* site is set below, and stays closed.
+  `connect-src 'self' https:${isDev ? " ws:" : ""}`,
   "frame-src 'self' https: upi: intent: tez: gpay: phonepe: paytmmp: credpay:",
   "worker-src 'self' blob:",
   "object-src 'none'",
@@ -43,7 +47,9 @@ const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), browsing-topics=()" },
+  // Camera and location are left alone: the payment window and the map are frames
+  // that may ask for them.
+  { key: "Permissions-Policy", value: "microphone=(), browsing-topics=()" },
   // Ignored by browsers over plain http, so harmless locally.
   { key: "Strict-Transport-Security", value: "max-age=63072000" },
 ];
@@ -51,7 +57,16 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // The shipping label is a PDF the browser shows in its own viewer, which a
+      // strict policy can leave blank. The route only ever sends a PDF or a plain
+      // image, so only the framing rule is kept. A later rule wins.
+      {
+        source: "/api/admin/orders/:id/label",
+        headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'none'" }],
+      },
+    ];
   },
   turbopack: {
     root: path.join(__dirname),
