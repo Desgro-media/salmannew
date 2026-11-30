@@ -36,19 +36,25 @@ export const PLACED_ORDER_FILTER = {
 } satisfies Prisma.OrderWhereInput;
 
 /**
- * Promotes a PENDING order to PAID, and raises the RECEIVED checkpoint that the
+ * Promotes an unpaid order to PAID, and raises the RECEIVED checkpoint that the
  * customer's tracking timeline starts from.
+ *
+ * Unpaid means PENDING or FAILED. One checkout can take several attempts: a card
+ * is declined (which marks the order FAILED) and the customer pays another way
+ * in the same window, against the same Razorpay order. That money is real, so a
+ * FAILED order must still be able to become PAID. If it could not, the customer
+ * would be charged for an order that never reaches the fulfilment queue.
  *
  * Two independent things call this for the same payment: the browser, straight
  * after the modal reports success, and Razorpay's webhook. Whichever arrives
  * first does the work — the browser usually, the webhook when the customer
  * closed the tab on the confirmation screen or their connection dropped mid-way.
  *
- * So it has to be idempotent, and the `updateMany` on `paymentStatus: PENDING`
- * is what makes it so: the second caller matches zero rows and skips the status
+ * So it has to be idempotent, and the `updateMany` limited to unpaid rows is
+ * what makes it so: the second caller matches zero rows and skips the status
  * event rather than appending a duplicate "Order placed" to the timeline. Doing
  * this as a conditional update rather than read-then-write also closes the race
- * where both arrive at once and each sees PENDING.
+ * where both arrive at once and each sees an unpaid order.
  *
  * That same `count > 0` check is also what gates the owner's new-order email and
  * the Purchase sent to Meta — each fires exactly once per order, on whichever
@@ -87,7 +93,7 @@ export async function markOrderPaid(input: {
     if (!order) return null;
 
     const { count } = await tx.order.updateMany({
-      where: { id: order.id, paymentStatus: "PENDING" },
+      where: { id: order.id, paymentStatus: { in: ["PENDING", "FAILED"] } },
       data: {
         paymentStatus: "PAID",
         razorpayPaymentId: input.razorpayPaymentId,

@@ -8,6 +8,9 @@ import {
   ALLOWED_REVIEW_PHOTO_TYPES,
   MAX_REVIEW_PHOTO_BYTES,
 } from "@/lib/review-schema";
+import { sniffImageFile } from "@/lib/image-type";
+import { rateLimit } from "@/lib/rate-limit";
+import { requestIp } from "@/lib/request-ip";
 
 export const runtime = "nodejs";
 
@@ -20,15 +23,24 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Please sign in to add photos." }, { status: 401 });
   }
 
-  const formData = await request.formData();
-  const file = formData.get("file");
+  const limited = await rateLimit(
+    ["photoCustomer", session.sub],
+    ["photoIp", requestIp(request)],
+  );
+  if (limited) return limited;
+
+  const formData = await request.formData().catch(() => null);
+  const file = formData?.get("file");
 
   if (!(file instanceof File)) {
     return NextResponse.json({ error: "No file provided." }, { status: 400 });
   }
 
-  const extension = ALLOWED_REVIEW_PHOTO_TYPES[file.type];
-  if (!extension) {
+  // Decided from the file's own bytes: the content type the browser declares is
+  // just another part of the request.
+  const type = await sniffImageFile(file);
+  const extension = type ? ALLOWED_REVIEW_PHOTO_TYPES[type.mime] : undefined;
+  if (!type || !extension) {
     return NextResponse.json(
       { error: "Photos must be JPEG, PNG or WebP." },
       { status: 415 },
@@ -42,14 +54,14 @@ export async function POST(request: Request) {
     );
   }
 
-  // Name is derived from the verified MIME type and a random id — the client's
+  // Name is derived from the detected type and a random id — the client's
   // filename never reaches the filesystem or the blob key.
   const filename = `${randomUUID()}.${extension}`;
 
   if (process.env.BLOB_READ_WRITE_TOKEN) {
     const blob = await put(`reviews/${filename}`, file, {
       access: "public",
-      contentType: file.type,
+      contentType: type.mime,
     });
     return NextResponse.json({ url: blob.url });
   }

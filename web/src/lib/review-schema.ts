@@ -1,5 +1,10 @@
 import { z } from "zod";
 
+// This file reaches the browser, where Zod would otherwise test whether it may
+// use eval. The Content-Security-Policy forbids it, and though Zod copes, each
+// test is reported as a violation and would bury a real one.
+z.config({ jitless: true });
+
 export const MAX_REVIEW_PHOTOS = 4;
 export const MAX_REVIEW_PHOTO_BYTES = 5 * 1024 * 1024;
 

@@ -1,24 +1,27 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { verifySessionToken, SESSION_COOKIE_NAME } from "@/lib/auth";
+import { SESSION_COOKIE_NAME } from "@/lib/auth";
+import { mayEnter, resolveStaffSession, type StaffArea } from "@/lib/staff-session";
 
 const PUBLIC_PATHS = new Set([
   "/admin/login",
   "/api/admin/login",
   "/delivery/login",
   "/api/delivery/login",
+  // Signing out only clears the cookie, and has to work for a session that has
+  // already been revoked, or the stale cookie could never be got rid of.
+  "/api/admin/logout",
+  "/api/delivery/logout",
 ]);
 
 // Two disjoint staff areas share one session cookie/role system, but a
 // DELIVERY session must never reach admin-only routes (product/review
 // management, other staff accounts) and vice versa. Everything below decides
 // which area a path belongs to and which roles may use it.
-function isAdminArea(pathname: string) {
-  return pathname.startsWith("/admin") || pathname.startsWith("/api/admin");
-}
-
-function isDeliveryArea(pathname: string) {
-  return pathname.startsWith("/delivery") || pathname.startsWith("/api/delivery");
+function areaOf(pathname: string): StaffArea {
+  return pathname.startsWith("/delivery") || pathname.startsWith("/api/delivery")
+    ? "delivery"
+    : "admin";
 }
 
 export async function proxy(request: NextRequest) {
@@ -28,23 +31,22 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  const loginPath = isDeliveryArea(pathname) ? "/delivery/login" : "/admin/login";
-
+  const area = areaOf(pathname);
   const token = request.cookies.get(SESSION_COOKIE_NAME)?.value;
-  const session = token ? await verifySessionToken(token) : null;
+  // If the account cannot be checked, nobody gets in.
+  const session = await resolveStaffSession(token).catch((error) => {
+    console.error("[proxy] could not check the staff session", error);
+    return null;
+  });
 
   if (!session) {
     if (pathname.startsWith("/api/")) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    return NextResponse.redirect(new URL(loginPath, request.url));
+    return NextResponse.redirect(new URL(`/${area}/login`, request.url));
   }
 
-  const wrongArea =
-    (isAdminArea(pathname) && session.role === "DELIVERY") ||
-    (isDeliveryArea(pathname) && session.role !== "DELIVERY");
-
-  if (wrongArea) {
+  if (!mayEnter(session, area)) {
     if (pathname.startsWith("/api/")) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }

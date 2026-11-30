@@ -1,15 +1,13 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/auth";
 import { ALL_ORDER_STATUSES, isRedundantChange } from "@/lib/order-status";
 import { codPaymentChange } from "@/lib/cod";
 import { cancelAtPostbridgeAfterResponse } from "@/lib/postbridge-orders";
+import { requireStaff } from "@/lib/staff-session";
 
-// Access is enforced by proxy.ts, which guards /api/admin/:path* — same as the
-// other admin routes. The session is re-read here only to attribute the change
-// to an admin, not to authorise it.
+// proxy.ts guards /api/admin/:path* and requireStaff checks again here, which
+// also says who made the change.
 
 const patchSchema = z.object({
   status: z.enum(ALL_ORDER_STATUSES),
@@ -21,6 +19,9 @@ export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const staff = await requireStaff(request, "admin");
+  if (staff instanceof NextResponse) return staff;
+
   const { id } = await params;
   const parsed = patchSchema.safeParse(await request.json().catch(() => null));
 
@@ -50,10 +51,6 @@ export async function PATCH(
     );
   }
 
-  const cookieStore = await cookies();
-  const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-  const session = token ? await verifySessionToken(token) : null;
-
   // The order's current stage and its history have to move together, or a
   // failure between them would leave a timeline that disagrees with the badge.
   // For a cash-on-delivery order the same write also settles (or un-settles) the
@@ -65,7 +62,7 @@ export async function PATCH(
         orderId: id,
         status,
         note: note || null,
-        adminId: session?.sub ?? null,
+        adminId: staff.sub,
       },
     }),
   ]);

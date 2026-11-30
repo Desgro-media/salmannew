@@ -10,13 +10,17 @@ import {
   isUniqueViolation,
   newSizeId,
 } from "@/lib/product-codes";
+import { requireStaff } from "@/lib/staff-session";
 
 export async function PATCH(
   request: Request,
   context: { params: Promise<{ id: string }> },
 ) {
+  const staff = await requireStaff(request, "admin");
+  if (staff instanceof NextResponse) return staff;
+
   const { id } = await context.params;
-  const json = await request.json();
+  const json = await request.json().catch(() => null);
   const parsed = productUpdateSchema.safeParse(json);
 
   if (!parsed.success) {
@@ -141,9 +145,12 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string }> },
 ) {
+  const staff = await requireStaff(request, "admin");
+  if (staff instanceof NextResponse) return staff;
+
   const { id } = await context.params;
 
   const product = await prisma.product.findUnique({

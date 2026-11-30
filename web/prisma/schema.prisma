@@ -69,6 +69,35 @@ model Policy {
   updatedAt DateTime @updatedAt
 }
 
+// Attempt counters for the endpoints worth guessing at or flooding (logins,
+// signup, order tracking, checkout). In the database rather than in memory
+// because the site runs as several short-lived instances at once, and a count
+// each instance keeps for itself limits nothing. See lib/rate-limit.ts.
+model RateLimit {
+  // A hash of the bucket and who is being counted, so no address or email is
+  // stored here in readable form.
+  key     String   @id
+  count   Int
+  resetAt DateTime
+
+  @@index([resetAt])
+}
+
+// Who did what in the staff area: every sign-in attempt, and every request that
+// changes something. Append-only. Actor fields are plain text, not a relation, so
+// the record outlives the account it is about.
+model AuditLog {
+  id         String   @id @default(cuid())
+  createdAt  DateTime @default(now())
+  action     String
+  actorId    String?
+  actorEmail String?
+  target     String?
+  ip         String?
+
+  @@index([createdAt])
+}
+
 model Admin {
   id            String             @id @default(cuid())
   email         String             @unique

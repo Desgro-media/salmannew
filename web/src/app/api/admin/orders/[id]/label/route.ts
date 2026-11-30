@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { PostbridgeError, isPostbridgeEnabled, postbridge } from "@/lib/postbridge";
+import { requireStaff } from "@/lib/staff-session";
 
 // Access is enforced by proxy.ts, as for the other admin routes.
 //
@@ -12,10 +13,17 @@ import { PostbridgeError, isPostbridgeEnabled, postbridge } from "@/lib/postbrid
 
 export const dynamic = "force-dynamic";
 
+// Only ever handed to the browser as a PDF or a plain image, never as something
+// it would run as a page on our own address.
+const SAFE_LABEL_TYPES = new Set(["application/pdf", "image/png", "image/jpeg"]);
+
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const staff = await requireStaff(request, "admin");
+  if (staff instanceof NextResponse) return staff;
+
   const { id } = await params;
 
   if (!isPostbridgeEnabled()) {
@@ -37,9 +45,10 @@ export async function GET(
 
   try {
     const { bytes, contentType } = await postbridge.getLabel(order.orderNumber);
+    const type = contentType.split(";")[0].trim().toLowerCase();
     return new Response(bytes, {
       headers: {
-        "Content-Type": contentType,
+        "Content-Type": SAFE_LABEL_TYPES.has(type) ? type : "application/octet-stream",
         "Content-Disposition": `inline; filename="${order.orderNumber}-label.pdf"`,
         // A label is for printing once; it should not linger in a shared cache.
         "Cache-Control": "no-store",

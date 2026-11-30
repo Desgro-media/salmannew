@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { STORE_SETTINGS_ID } from "@/lib/store-settings";
 import { revalidateStorefront } from "@/lib/revalidate";
+import { requireStaff } from "@/lib/staff-session";
 
 // Authentication is handled upstream by proxy.ts, which covers /api/admin/* and
 // rejects both unauthenticated requests and DELIVERY-role sessions.
@@ -23,6 +24,9 @@ const settingsSchema = z.object({
 });
 
 export async function PUT(request: Request) {
+  const staff = await requireStaff(request, "admin");
+  if (staff instanceof NextResponse) return staff;
+
   const parsed = settingsSchema.safeParse(await request.json().catch(() => null));
 
   if (!parsed.success) {

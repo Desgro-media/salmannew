@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { LogoutButton } from "@/components/admin/LogoutButton";
+import { requireStaffPage } from "@/lib/staff-session";
 
 const NAV_LINKS = [
   { href: "/admin", label: "Products" },
@@ -12,11 +13,13 @@ const NAV_LINKS = [
   { href: "/admin/settings", label: "Settings" },
 ];
 
-export default function AdminDashboardLayout({
+export default async function AdminDashboardLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  await requireStaffPage("admin");
+
   return (
     <div className="min-h-screen pt-16 md:pt-20">
       <div className="border-b border-line bg-paper">

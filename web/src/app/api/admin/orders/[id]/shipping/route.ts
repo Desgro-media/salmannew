@@ -6,6 +6,7 @@ import {
   refreshFromPostbridge,
   sendToPostbridge,
 } from "@/lib/postbridge-orders";
+import { requireStaff } from "@/lib/staff-session";
 
 // Access is enforced by proxy.ts, which guards /api/admin/:path* and keeps
 // DELIVERY-role sessions out of it — the same as the other admin routes.
@@ -30,6 +31,9 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const staff = await requireStaff(request, "admin");
+  if (staff instanceof NextResponse) return staff;
+
   const { id } = await params;
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {

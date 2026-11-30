@@ -219,20 +219,15 @@ The schema's `datasource` block has **no `url = env(...)`** — on purpose (comm
 Hand-rolled, no third-party auth library. `src/lib/auth.ts`:
 
 - **Passwords**: `bcryptjs`, cost factor `12` (`hashPassword`/`verifyPassword`).
-- **Session token**: JWT via `jose`, `HS256`, signed with `SESSION_SECRET`. Claims: `sub` = `Admin.id`, `email`, `role` (`"ADMIN" | "SUPERADMIN"`), 7-day expiry.
+- **Session token**: JWT via `jose`, `HS256`, signed with `SESSION_SECRET`. Claims: `sub` = `Admin.id`, `email`, `role` (`"ADMIN" | "SUPERADMIN" | "DELIVERY"`), `pv` (fingerprint of the password hash), 7-day expiry.
 - **Cookie**: name `sp_admin_session`, `httpOnly`, `secure` in production, `sameSite: "lax"`, 7-day `maxAge`.
-- **`verifySessionToken`** never throws — invalid/expired/malformed tokens just resolve to `null`.
+- **`verifySessionToken`** checks signature, expiry and shape only. Anything that grants access uses **`resolveStaffSession`** (`lib/staff-session.ts`), which also requires the account to still exist with the same role and password. Deleting an account or changing its password signs it out on the next request.
+- **`SESSION_SECRET`** must be random and at least 32 characters. In production the old example value from `.env.example` is refused, so nobody can sign in until it is replaced.
 
-### Route protection — `src/proxy.ts`
+### Route protection — two locks
 
-Next.js 16 renamed `middleware.ts` to `proxy.ts` (same mechanism, new filename/export name). This is the **only** access-control layer:
-
-```ts
-const PUBLIC_PATHS = new Set(["/admin/login", "/api/admin/login"]);
-matcher: ["/admin/:path*", "/api/admin/:path*"]
-```
-
-Any `/admin/*` or `/api/admin/*` request not in `PUBLIC_PATHS` must present a valid `sp_admin_session` cookie, or: API paths get `401`, page paths get redirected to `/admin/login`.
+1. `src/proxy.ts` (Next.js 16's name for middleware) guards `/admin/*`, `/api/admin/*`, `/delivery/*` and `/api/delivery/*`. Only the login pages, login APIs and logout APIs are public. API paths get `401`/`403`, page paths are redirected.
+2. Every staff API handler **also** calls `requireStaff(request, area)`, and both dashboard layouts call `requireStaffPage(area)`. **A new staff route must call it too** — do not rely on the proxy alone. `requireStaff` also writes any non-GET request to the audit log.
 
 ### Login flow
 
@@ -241,6 +236,19 @@ Any `/admin/*` or `/api/admin/*` request not in `PUBLIC_PATHS` must present a va
 3. On success: `createSessionToken(...)`, set as the `sp_admin_session` cookie, respond `200 { email, role }`.
 4. **If `SESSION_SECRET` is missing**, token signing throws — this is caught and returned as a `500` ("Server misconfiguration") rather than a `401`. This was a deliberate fix (see commit `f2c59ee`): previously a missing env var surfaced to the admin as a misleading "Invalid credentials" instead of a config error.
 5. Logout: `LogoutButton` → `POST /api/admin/logout` → deletes the cookie → redirect to `/admin/login`.
+
+### Other protections
+
+| What | Where | Notes |
+|---|---|---|
+| Attempt limits | `lib/rate-limit.ts` (`RateLimit` table) | All figures are in `LIMITS`. Covers the three logins, signup, order tracking, checkout, COD (per address and per phone), reviews and photo uploads. Fails open if the table cannot be written. To unblock everyone at once: `DELETE FROM "RateLimit";` |
+| Audit log | `lib/audit.ts` (`AuditLog` table) | Staff sign-ins (ok, failed, blocked) and every staff change: who, method, path, address, time. No screen yet; read it with `npx prisma studio` or SQL. Never trimmed automatically. |
+| Security headers | `next.config.ts` | CSP, no framing, nosniff, referrer, permissions, HSTS. **Adding any outside script, frame or API means adding it to the CSP**, or the browser blocks it. Inline script is still allowed (see the comment there). |
+| Uploads | `lib/image-type.ts` | Type comes from the file's first bytes, never its name or declared type. No SVG. |
+| Redirects | `lib/safe-redirect.ts` | `?redirect=` may only point at a path on this site. |
+| Order limits | `lib/order-schema.ts` | Up to 99 of an item and 50 different items per order. |
+
+The client address behind the limits comes from `x-forwarded-for`, which Vercel sets itself. On another host, put it behind a proxy that overwrites that header.
 
 ---
 

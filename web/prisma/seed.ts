@@ -13,6 +13,13 @@ async function seedSuperadmin() {
     );
   }
 
+  // The old example password is public along with this repository.
+  if (password.length < 12 || password === "change-me-before-seeding") {
+    throw new Error(
+      "SEED_SUPERADMIN_PASSWORD must be your own password of at least 12 characters.",
+    );
+  }
+
   const passwordHash = await bcrypt.hash(password, 12);
 
   await prisma.admin.upsert({

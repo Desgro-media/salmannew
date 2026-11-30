@@ -4,8 +4,12 @@ import { productCreateSchema } from "@/lib/admin-schema";
 import { EMPTY_PURCHASE_STATS, getPurchaseStatsByProduct } from "@/lib/purchase-stats";
 import { revalidateStorefront } from "@/lib/revalidate";
 import { codeConflictBody, findCodeConflicts, isUniqueViolation, newSizeId } from "@/lib/product-codes";
+import { requireStaff } from "@/lib/staff-session";
 
-export async function GET() {
+export async function GET(request: Request) {
+  const staff = await requireStaff(request, "admin");
+  if (staff instanceof NextResponse) return staff;
+
   const [products, stats] = await Promise.all([
     prisma.product.findMany({
       include: { sizes: { orderBy: { volumeMl: "asc" } } },
@@ -23,7 +27,10 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const json = await request.json();
+  const staff = await requireStaff(request, "admin");
+  if (staff instanceof NextResponse) return staff;
+
+  const json = await request.json().catch(() => null);
   const parsed = productCreateSchema.safeParse(json);
 
   if (!parsed.success) {

@@ -1,4 +1,6 @@
+import { NextResponse } from "next/server";
 import { loadProductCodeRows, toCsv } from "@/lib/product-code-list";
+import { requireStaff } from "@/lib/staff-session";
 
 // Access is enforced by proxy.ts, which guards /api/admin/:path* — same as the
 // other admin routes.
@@ -10,6 +12,9 @@ import { loadProductCodeRows, toCsv } from "@/lib/product-code-list";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
+  const staff = await requireStaff(request, "admin");
+  if (staff instanceof NextResponse) return staff;
+
   const includeRetired = new URL(request.url).searchParams.get("retired") === "1";
   const rows = await loadProductCodeRows({ includeRetired });
   const day = new Date().toISOString().slice(0, 10);

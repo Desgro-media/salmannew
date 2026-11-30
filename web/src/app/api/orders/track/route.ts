@@ -4,6 +4,8 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { PLACED_ORDER_FILTER } from "@/lib/payments";
 import { loadShipment } from "@/lib/postbridge-orders";
+import { rateLimit } from "@/lib/rate-limit";
+import { requestIp } from "@/lib/request-ip";
 import { CUSTOMER_SESSION_COOKIE_NAME, verifyCustomerSessionToken } from "@/lib/customer-auth";
 
 // Lookup is open to guests, because checkout does not require an account — a
@@ -30,6 +32,9 @@ const lookupSchema = z.object({
 });
 
 export async function POST(request: Request) {
+  const limited = await rateLimit(["trackIp", requestIp(request)]);
+  if (limited) return limited;
+
   const parsed = lookupSchema.safeParse(await request.json().catch(() => null));
 
   if (!parsed.success) {

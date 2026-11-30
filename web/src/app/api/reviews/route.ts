@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { getCustomerSession } from "@/lib/customer-session";
 import { reviewPayloadSchema } from "@/lib/review-schema";
+import { rateLimit } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
   const session = await getCustomerSession();
@@ -12,6 +13,9 @@ export async function POST(request: Request) {
       { status: 401 },
     );
   }
+
+  const limited = await rateLimit(["reviewCustomer", session.sub]);
+  if (limited) return limited;
 
   const json = await request.json().catch(() => null);
   const parsed = reviewPayloadSchema.safeParse(json);
@@ -35,8 +39,13 @@ export async function POST(request: Request) {
 
   // Matched on customerId rather than email: an unverified signup email would
   // otherwise be enough to claim a stranger's purchase history as your own.
+  // Only an order that was paid for counts. Opening a checkout, or placing a
+  // cash-on-delivery order that has not been paid at the door, costs nothing.
   const purchaseCount = await prisma.orderItem.count({
-    where: { productId: product.id, order: { customerId: session.sub } },
+    where: {
+      productId: product.id,
+      order: { customerId: session.sub, paymentStatus: { in: ["PAID", "REFUNDED"] } },
+    },
   });
 
   const review = await prisma.review.upsert({
