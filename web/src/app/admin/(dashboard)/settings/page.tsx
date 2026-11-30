@@ -1,9 +1,12 @@
 import { getStoreSettings } from "@/lib/store-settings";
 import { StoreSettingsForm } from "@/components/admin/StoreSettingsForm";
+import { requireStaffPage } from "@/lib/staff-session";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminSettingsPage() {
+  await requireStaffPage("admin");
+
   const settings = await getStoreSettings();
 
   return (

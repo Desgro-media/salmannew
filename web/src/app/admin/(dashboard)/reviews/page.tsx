@@ -4,6 +4,7 @@ import { clsx } from "clsx";
 import { prisma } from "@/lib/db";
 import { Stars } from "@/components/ui/Stars";
 import { ReviewModerationButtons } from "@/components/admin/ReviewModerationButtons";
+import { requireStaffPage } from "@/lib/staff-session";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +16,8 @@ const dateFormatter = new Intl.DateTimeFormat("en-IN", {
 });
 
 export default async function AdminReviewsPage() {
+  await requireStaffPage("admin");
+
   // Admin view shows hidden reviews too — that is the whole point of the page.
   const reviews = await prisma.review.findMany({
     orderBy: { createdAt: "desc" },

@@ -1,10 +1,13 @@
 import { prisma } from "@/lib/db";
 import { PLACED_ORDER_FILTER } from "@/lib/payments";
 import { OrdersOverview } from "@/components/orders/OrdersOverview";
+import { requireStaffPage } from "@/lib/staff-session";
 
 export const dynamic = "force-dynamic";
 
 export default async function DeliveryOrdersPage() {
+  await requireStaffPage("delivery");
+
   const [orders, counts] = await Promise.all([
     prisma.order.findMany({
       where: PLACED_ORDER_FILTER,

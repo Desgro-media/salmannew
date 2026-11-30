@@ -24,8 +24,8 @@ export async function POST(request: Request) {
   const ip = requestIp(request);
   const pair = `${ip}|${email}`;
   const limited = await rateLimit(
-    ["customerLoginPair", pair],
     ["customerLoginIp", ip],
+    ["customerLoginPair", pair],
     ["customerLoginEmail", email],
   );
   if (limited) return limited;

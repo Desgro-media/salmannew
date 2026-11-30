@@ -9,7 +9,7 @@ import { formatDeliveryDate, formatPrice } from "@/lib/format";
 import { notifyOwnerAfterResponse, reportPurchaseAfterResponse } from "@/lib/payments";
 import { sendToPostbridgeAfterResponse } from "@/lib/postbridge-orders";
 import { metaCapiConfig, readBrowserSignals } from "@/lib/meta-capi";
-import { orderPayloadSchema } from "@/lib/order-schema";
+import { orderPayloadSchema, overLimitMessage } from "@/lib/order-schema";
 import { rateLimit } from "@/lib/rate-limit";
 import { requestIp } from "@/lib/request-ip";
 import { createRazorpayOrder, razorpayKeyId, toPaise } from "@/lib/razorpay";
@@ -42,13 +42,8 @@ export async function POST(request: Request) {
   const parsed = orderPayloadSchema.safeParse(json);
 
   if (!parsed.success) {
-    // Going over a size limit is something a real customer can do, so it gets
-    // the limit's own wording rather than the catch-all.
-    const overLimit = parsed.error.issues.find(
-      (issue) => issue.code === "too_big" && issue.path[0] === "items",
-    );
     return NextResponse.json(
-      { error: overLimit?.message ?? "Missing items or customer details." },
+      { error: overLimitMessage(parsed.error.issues) ?? "Missing items or customer details." },
       { status: 400 },
     );
   }

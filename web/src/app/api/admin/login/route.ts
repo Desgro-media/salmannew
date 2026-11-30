@@ -10,12 +10,13 @@ import {
   SESSION_COOKIE_MAX_AGE,
 } from "@/lib/auth";
 import { audit } from "@/lib/audit";
-import { clearRateLimit, rateLimit } from "@/lib/rate-limit";
+import { clearRateLimit, rateLimit, type LimitCheck } from "@/lib/rate-limit";
+import { isRememberedDevice, rememberDevice } from "@/lib/trusted-device";
 import { requestIp } from "@/lib/request-ip";
 
 const loginSchema = z.object({
   email: z.string().trim().max(254).email(),
-  password: z.string().min(1).max(200),
+  password: z.string().min(1).max(4096),
 });
 
 export async function POST(request: Request) {
@@ -31,13 +32,16 @@ export async function POST(request: Request) {
   // Before the password is looked at, so a blocked guesser learns nothing.
   const ip = requestIp(request);
   const pair = `${ip}|${email}`;
-  const limited = await rateLimit(
-    ["staffLoginPair", pair],
+  const checks: LimitCheck[] = [
     ["staffLoginIp", ip],
-    ["staffLoginEmail", email],
-  );
+    ["staffLoginPair", pair],
+  ];
+  if (!(await isRememberedDevice(email))) checks.push(["staffLoginEmail", email]);
+  const limited = await rateLimit(...checks);
   if (limited) {
-    await audit(request, { action: "login.blocked", actorEmail: email });
+    if (!(await rateLimit(["blockedLogIp", ip]))) {
+      await audit(request, { action: "login.blocked", actorEmail: email });
+    }
     return limited;
   }
 
@@ -81,6 +85,8 @@ export async function POST(request: Request) {
     path: "/",
     maxAge: SESSION_COOKIE_MAX_AGE,
   });
+
+  await rememberDevice(admin.email);
 
   return NextResponse.json({ email: admin.email, role: admin.role });
 }

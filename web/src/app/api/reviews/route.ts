@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { getCustomerSession } from "@/lib/customer-session";
 import { reviewPayloadSchema } from "@/lib/review-schema";
 import { rateLimit } from "@/lib/rate-limit";
+import { PLACED_ORDER_FILTER } from "@/lib/payments";
 
 export async function POST(request: Request) {
   const session = await getCustomerSession();
@@ -39,12 +40,12 @@ export async function POST(request: Request) {
 
   // Matched on customerId rather than email: an unverified signup email would
   // otherwise be enough to claim a stranger's purchase history as your own.
-  // Only an order that was paid for counts. Opening a checkout, or placing a
-  // cash-on-delivery order that has not been paid at the door, costs nothing.
+  // Only a placed order counts: paid online, or accepted as cash on delivery.
+  // An abandoned or declined checkout does not, nor does a cancelled order.
   const purchaseCount = await prisma.orderItem.count({
     where: {
       productId: product.id,
-      order: { customerId: session.sub, paymentStatus: { in: ["PAID", "REFUNDED"] } },
+      order: { customerId: session.sub, ...PLACED_ORDER_FILTER, status: { not: "CANCELLED" } },
     },
   });
 

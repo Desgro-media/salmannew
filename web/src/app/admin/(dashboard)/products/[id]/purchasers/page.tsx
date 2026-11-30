@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { getPurchaseStatsForProduct, SOLD_ORDER_FILTER } from "@/lib/purchase-stats";
 import { formatPrice } from "@/lib/format";
+import { requireStaffPage } from "@/lib/staff-session";
 
 const PAGE_SIZE = 20;
 
@@ -21,6 +22,8 @@ export default async function ProductPurchasersPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ page?: string }>;
 }) {
+  await requireStaffPage("admin");
+
   const { id } = await params;
   const { page: pageParam } = await searchParams;
   const page = Math.max(1, Number(pageParam ?? "1") || 1);

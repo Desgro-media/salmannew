@@ -8,7 +8,7 @@ import { requireStaff } from "@/lib/staff-session";
 const createSchema = z.object({
   name: z.string().trim().min(1).max(100),
   email: z.string().trim().max(254).email(),
-  password: z.string().min(8, "Password must be at least 8 characters.").max(200),
+  password: z.string().min(8, "Password must be at least 8 characters.").max(1000),
 });
 
 export async function POST(request: Request) {

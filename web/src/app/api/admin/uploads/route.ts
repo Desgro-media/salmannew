@@ -8,7 +8,7 @@ import { requireStaff } from "@/lib/staff-session";
 
 export const runtime = "nodejs";
 
-const MAX_PRODUCT_IMAGE_BYTES = 10 * 1024 * 1024;
+const MAX_PRODUCT_IMAGE_BYTES = 20 * 1024 * 1024;
 
 export async function POST(request: Request) {
   const staff = await requireStaff(request, "admin");

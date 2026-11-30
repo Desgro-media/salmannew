@@ -3,6 +3,7 @@ import { clsx } from "clsx";
 import { loadProductCodeRows, toTsv, type ProductCodeRow } from "@/lib/product-code-list";
 import { formatPrice } from "@/lib/format";
 import { CopyCodesButton } from "@/components/admin/CopyCodesButton";
+import { requireStaffPage } from "@/lib/staff-session";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +34,8 @@ export default async function ProductCodesPage({
 }: {
   searchParams: Promise<{ retired?: string }>;
 }) {
+  await requireStaffPage("admin");
+
   const includeRetired = (await searchParams).retired === "1";
   const rows = await loadProductCodeRows({ includeRetired });
 

@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { formatPolicyDate, POLICY_LIST } from "@/lib/policies/pages";
 import { getPolicy } from "@/lib/policies/store";
+import { requireStaffPage } from "@/lib/staff-session";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminPoliciesPage() {
+  await requireStaffPage("admin");
+
   const policies = await Promise.all(
     POLICY_LIST.map(async (page) => ({ page, policy: await getPolicy(page.slug) })),
   );

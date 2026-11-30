@@ -7,6 +7,7 @@ import { ORDER_STATUS_LABEL, OrderStatus } from "@/lib/order-status";
 import { PaymentMethod, PaymentStatus } from "@/lib/payment-status";
 import { OrderStatusControl } from "@/components/admin/OrderStatusControl";
 import { OrderTimeline } from "@/components/orders/OrderTimeline";
+import { requireStaffPage } from "@/lib/staff-session";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +25,8 @@ export default async function DeliveryOrderDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await requireStaffPage("delivery");
+
   const { id } = await params;
 
   const order = await prisma.order.findFirst({

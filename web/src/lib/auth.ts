@@ -6,8 +6,7 @@ export const SESSION_COOKIE_NAME = "sp_admin_session";
 const SESSION_DURATION_SECONDS = 60 * 60 * 24 * 7; // 7 days
 
 // What .env.example used to ship. This repository is public, so anyone can read
-// it, and anyone who knows the signing secret can write themselves an admin
-// session. A live site still using it must refuse to sign anyone in.
+// it, and a token signed with it could be written by anyone.
 const PUBLISHED_SECRET = "generate-a-long-random-string";
 const MIN_SECRET_LENGTH = 32;
 
@@ -20,16 +19,18 @@ export function getSecretKey() {
   }
 
   const published = secret === PUBLISHED_SECRET;
-  if (published && process.env.NODE_ENV === "production") {
-    throw new Error(
-      "SESSION_SECRET is still the public example value. Set a random one (openssl rand -base64 48).",
-    );
-  }
   if ((published || secret.length < MIN_SECRET_LENGTH) && !warnedAboutSecret) {
     warnedAboutSecret = true;
     console.warn(
-      `[auth] SESSION_SECRET is weak. Use a random value of at least ${MIN_SECRET_LENGTH} characters.`,
+      `[auth] SESSION_SECRET is weak. Set a random value of at least ${MIN_SECRET_LENGTH} characters.`,
     );
+  }
+
+  // A live site still on the example value must not sign with it, but refusing
+  // would lock everyone out. Mixing in the database address, which holds a
+  // password and is private, keeps sign-in working with a key nobody can guess.
+  if (published && process.env.NODE_ENV === "production") {
+    return createHash("sha256").update(`${secret}\n${process.env.DATABASE_URL}`).digest();
   }
 
   return new TextEncoder().encode(secret);

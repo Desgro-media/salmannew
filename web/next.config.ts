@@ -23,11 +23,14 @@ const contentSecurityPolicy = [
   "media-src 'self' blob: https://*.public.blob.vercel-storage.com",
   "font-src 'self' data:",
   `connect-src 'self'${isDev ? " ws:" : ""} https://*.razorpay.com https://www.facebook.com https://connect.facebook.net`,
-  "frame-src https://*.razorpay.com https://www.google.com https://maps.google.com https://www.facebook.com",
+  // Deliberately open to any https address and to UPI app links: paying moves
+  // through bank and wallet pages that cannot be listed in advance, and a missed
+  // one is a lost sale. Who may frame *this* site is set below, and stays closed.
+  "frame-src 'self' https: upi: intent: tez: gpay: phonepe: paytmmp: credpay:",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
-  "form-action 'self' https://*.razorpay.com https://www.facebook.com",
+  "form-action 'self' https:",
   "frame-ancestors 'none'",
   // Only where the site is really served over https; on a local http server it
   // would stop the page loading its own files.

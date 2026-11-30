@@ -43,9 +43,9 @@ async function currentSession() {
 }
 
 /**
- * Call first in every staff API handler. proxy.ts already guards these paths;
- * this is the second lock, so one mistake in the proxy's matcher (or a framework
- * bug that skips it) does not leave the admin API open.
+ * Call first in every staff API handler. proxy.ts only reads the token; this is
+ * where the account is checked, and it holds even if the proxy is skipped by a
+ * mistake in its matcher or a framework bug.
  *
  * Anything other than a read is written to the audit log. Pass `record: false`
  * for a request that only looks something up despite being a POST.
@@ -75,7 +75,10 @@ export async function requireStaff(
   return session;
 }
 
-/** The same second lock for the dashboard pages: no valid session, no page. */
+/**
+ * The same check for dashboard pages. Call it first in every page, not only in
+ * the layout: a layout does not run again when moving between its pages.
+ */
 export async function requireStaffPage(area: StaffArea): Promise<AdminSession> {
   const session = await currentSession();
   if (!session || !mayEnter(session, area)) redirect(`/${area}/login`);
