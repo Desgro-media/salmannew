@@ -14,6 +14,7 @@ import { DeleteProductButton } from "@/components/admin/DeleteProductButton";
 import { SalesBreakdown, type SoldProduct } from "@/components/admin/SalesBreakdown";
 import { ProductActiveToggle } from "@/components/admin/ProductActiveToggle";
 import { categoryLabel } from "@/lib/shop-filters";
+import { ordersResultsHref } from "@/lib/order-filters";
 import { requireStaffPage } from "@/lib/staff-session";
 
 function priceRange(sizes: { price: number }[]): { min: number; max: number } {
@@ -22,6 +23,9 @@ function priceRange(sizes: { price: number }[]): { min: number; max: number } {
 }
 
 export const dynamic = "force-dynamic";
+
+/** The orders behind the sales tiles. */
+const SOLD_ORDERS_HREF = ordersResultsHref({ pay: "sales", stage: "not-cancelled" });
 
 export default async function AdminProductsPage() {
   await requireStaffPage("admin");
@@ -104,7 +108,7 @@ export default async function AdminProductsPage() {
             Buyers
           </p>
         </div>
-        <div className="bg-paper px-3 py-4 sm:px-6 sm:py-5">
+        <Link href={SOLD_ORDERS_HREF} className="block bg-paper px-3 py-4 hover:bg-paper-2 sm:px-6 sm:py-5">
           <p className="text-xl font-black sm:text-2xl">{totals.units}</p>
           <p className="mt-0.5 text-[10px] uppercase tracking-[0.1em] text-ink-soft sm:text-xs">
             Units Sold
@@ -112,8 +116,8 @@ export default async function AdminProductsPage() {
           <p className="mt-1 text-[10px] leading-snug text-ink-soft sm:text-xs">
             {payments.online.units} online &middot; {payments.cod.units} COD
           </p>
-        </div>
-        <div className="bg-paper px-3 py-4 sm:px-6 sm:py-5">
+        </Link>
+        <Link href={SOLD_ORDERS_HREF} className="block bg-paper px-3 py-4 hover:bg-paper-2 sm:px-6 sm:py-5">
           <p className="text-xl font-black sm:text-2xl">{formatPrice(totals.revenue)}</p>
           <p className="mt-0.5 text-[10px] uppercase tracking-[0.1em] text-ink-soft sm:text-xs">
             Revenue
@@ -121,7 +125,7 @@ export default async function AdminProductsPage() {
           <p className="mt-1 text-[10px] leading-snug text-ink-soft sm:text-xs">
             {formatPrice(payments.online.products)} online &middot; {formatPrice(payments.cod.products)} COD
           </p>
-        </div>
+        </Link>
       </div>
 
       <SalesBreakdown products={soldProducts} payments={payments} notCounted={notCounted} />

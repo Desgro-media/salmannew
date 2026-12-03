@@ -163,6 +163,11 @@ export interface PaymentBucket {
 export interface PaymentBreakdown {
   /** Paid online. The money is already in. */
   online: PaymentBucket;
+  /**
+   * The part of `online` with no Razorpay payment behind it: orders from before
+   * online payments existed, which were all marked paid. Already inside `online`.
+   */
+  onlineUnrecorded: PaymentBucket;
   /** Cash on delivery that has been delivered, so the cash has changed hands. */
   codCollected: PaymentBucket;
   /** Cash on delivery placed but not yet delivered: cash still to collect. */
@@ -211,6 +216,7 @@ export async function getPaymentBreakdown(): Promise<PaymentBreakdown> {
     select: {
       paymentMethod: true,
       paymentStatus: true,
+      razorpayOrderId: true,
       shipping: true,
       codFee: true,
       total: true,
@@ -220,6 +226,7 @@ export async function getPaymentBreakdown(): Promise<PaymentBreakdown> {
   });
 
   const online = emptyBucket();
+  const onlineUnrecorded = emptyBucket();
   const codCollected = emptyBucket();
   const codToCollect = emptyBucket();
   const unitsByProduct = new Map<string, { online: number; cod: number }>();
@@ -233,6 +240,11 @@ export async function getPaymentBreakdown(): Promise<PaymentBreakdown> {
     bucket.codFees += order.codFee;
     bucket.total += order.total;
 
+    if (!isCod && order.razorpayOrderId === null) {
+      onlineUnrecorded.orders += 1;
+      onlineUnrecorded.total += order.total;
+    }
+
     for (const item of order.items) {
       bucket.units += item.quantity;
       bucket.products += item.price * item.quantity;
@@ -245,7 +257,7 @@ export async function getPaymentBreakdown(): Promise<PaymentBreakdown> {
 
   const cod = sumBuckets(codCollected, codToCollect);
   const buyers = new Set(orders.map((order) => buyerKey(order.customerEmail))).size;
-  return { online, codCollected, codToCollect, cod, overall: sumBuckets(online, cod), buyers, unitsByProduct };
+  return { online, onlineUnrecorded, codCollected, codToCollect, cod, overall: sumBuckets(online, cod), buyers, unitsByProduct };
 }
 
 export async function getPurchaseStatsForProduct(productId: string): Promise<ProductPurchaseStats> {

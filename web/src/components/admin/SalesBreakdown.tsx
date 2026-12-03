@@ -1,6 +1,8 @@
 import Image from "next/image";
+import Link from "next/link";
 import { clsx } from "clsx";
 import { formatPrice } from "@/lib/format";
+import { ordersResultsHref, type PayFilter } from "@/lib/order-filters";
 import type {
   NotCountedOrders,
   PaymentBreakdown,
@@ -42,17 +44,26 @@ function methodSplit(online: number, cod: number): string {
   return `${online} online, ${cod} COD`;
 }
 
+/** The orders a sales figure adds up: that kind of payment, cancelled ones left out. */
+function salesHref(pay: PayFilter): string {
+  return ordersResultsHref({ pay, stage: "not-cancelled" });
+}
+
+const LINK = "underline decoration-line underline-offset-4 hover:decoration-ink";
+
 /** Column template shared by the header and every row, from `sm` up. */
 const ROW_COLUMNS = "sm:grid-cols-[minmax(0,1.8fr)_repeat(6,minmax(0,1fr))]";
 
 function Figure({
   label,
+  pay,
   amount,
   bucket,
   emphasis = false,
   children,
 }: {
   label: string;
+  pay: PayFilter;
   amount: number;
   bucket: PaymentBucket;
   emphasis?: boolean;
@@ -61,9 +72,16 @@ function Figure({
   return (
     <div className={clsx("flex-1 border bg-paper px-4 py-4 sm:px-5", emphasis ? "border-ink" : "border-line")}>
       <p className="text-xs font-semibold uppercase tracking-[0.1em] text-ink-soft">{label}</p>
-      <p className="mt-1 text-2xl font-black tabular-nums">{formatPrice(amount)}</p>
+      <p className="mt-1 text-2xl font-black tabular-nums">
+        <Link href={salesHref(pay)} className={LINK}>
+          {formatPrice(amount)}
+        </Link>
+      </p>
       <p className="mt-0.5 text-xs text-ink-soft">
-        {plural(bucket.orders, "order", "orders")} &middot; {plural(bucket.units, "unit", "units")}
+        <Link href={salesHref(pay)} className={LINK}>
+          {plural(bucket.orders, "order", "orders")}
+        </Link>{" "}
+        &middot; {plural(bucket.units, "unit", "units")}
       </p>
       {children}
     </div>
@@ -90,11 +108,13 @@ function Cell({ label, children, strong = false }: { label: string; children: Re
 
 function PaymentRow({
   name,
+  pay,
   note,
   bucket,
   variant,
 }: {
   name: string;
+  pay: PayFilter;
   note?: string;
   bucket: PaymentBucket;
   variant: "main" | "sub" | "total";
@@ -109,7 +129,11 @@ function PaymentRow({
       )}
     >
       <div className={clsx("col-span-2 sm:col-span-1", variant === "sub" && "sm:pl-4")}>
-        <p className={clsx(variant === "sub" ? "font-medium text-ink" : "font-semibold")}>{name}</p>
+        <p className={clsx(variant === "sub" ? "font-medium text-ink" : "font-semibold")}>
+          <Link href={salesHref(pay)} className={LINK}>
+            {name}
+          </Link>
+        </p>
         {note && <p className="text-xs font-normal text-ink-soft">{note}</p>}
       </div>
       <Cell label="Orders">{bucket.orders}</Cell>
@@ -131,7 +155,7 @@ function PaymentRow({
  * quantity sum behind its amount.
  */
 export function SalesBreakdown({ products, payments, notCounted }: Props) {
-  const { online, cod, codCollected, codToCollect, overall } = payments;
+  const { online, onlineUnrecorded, cod, codCollected, codToCollect, overall } = payments;
   const leftOut = notCounted.notPaid + notCounted.refunded + notCounted.cancelled;
 
   const received = online.total + codCollected.total;
@@ -147,18 +171,39 @@ export function SalesBreakdown({ products, payments, notCounted }: Props) {
 
       {/* The headline: online + cash on delivery = everything billed. */}
       <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-stretch sm:gap-3">
-        <Figure label="Online payment" amount={online.total} bucket={online} />
+        <Figure label="Online payment" pay="online" amount={online.total} bucket={online}>
+          {onlineUnrecorded.orders > 0 && (
+            <p className="mt-1.5 text-xs text-ink-soft">
+              <Link href={salesHref("razorpay")} className={LINK}>
+                <span className="font-semibold text-ink">
+                  {formatPrice(online.total - onlineUnrecorded.total)}
+                </span>{" "}
+                through Razorpay
+              </Link>{" "}
+              &middot;{" "}
+              <Link href={salesHref("unrecorded")} className={LINK}>
+                <span className="font-semibold text-ink">{formatPrice(onlineUnrecorded.total)}</span> with no
+                Razorpay payment
+              </Link>
+            </p>
+          )}
+        </Figure>
         <Operator>+</Operator>
-        <Figure label="Cash on delivery" amount={cod.total} bucket={cod}>
+        <Figure label="Cash on delivery" pay="cod" amount={cod.total} bucket={cod}>
           {cod.orders > 0 && (
             <p className="mt-1.5 text-xs text-ink-soft">
-              <span className="font-semibold text-ink">{formatPrice(codCollected.total)}</span> collected
-              &middot; <span className="font-semibold text-ink">{formatPrice(codToCollect.total)}</span> to collect
+              <Link href={salesHref("cod-collected")} className={LINK}>
+                <span className="font-semibold text-ink">{formatPrice(codCollected.total)}</span> collected
+              </Link>{" "}
+              &middot;{" "}
+              <Link href={salesHref("cod-due")} className={LINK}>
+                <span className="font-semibold text-ink">{formatPrice(codToCollect.total)}</span> to collect
+              </Link>
             </p>
           )}
         </Figure>
         <Operator>=</Operator>
-        <Figure label="Total billed" amount={overall.total} bucket={overall} emphasis />
+        <Figure label="Total billed" pay="sales" amount={overall.total} bucket={overall} emphasis />
       </div>
 
       {overall.total > 0 && (
@@ -186,9 +231,13 @@ export function SalesBreakdown({ products, payments, notCounted }: Props) {
 
       <p className="mt-3 text-sm">
         <span className="text-ink-soft">Received so far </span>
-        <strong className="tabular-nums">{formatPrice(received)}</strong>
+        <Link href={salesHref("paid")} className={clsx(LINK, "font-bold tabular-nums")}>
+          {formatPrice(received)}
+        </Link>
         <span className="text-ink-soft"> &middot; Still to collect </span>
-        <strong className="tabular-nums">{formatPrice(codToCollect.total)}</strong>
+        <Link href={salesHref("cod-due")} className={clsx(LINK, "font-bold tabular-nums")}>
+          {formatPrice(codToCollect.total)}
+        </Link>
         {codToCollect.orders > 0 && (
           <span className="text-ink-soft">
             {" "}
@@ -216,11 +265,11 @@ export function SalesBreakdown({ products, payments, notCounted }: Props) {
           <span className="text-right">Total</span>
         </div>
         <ul className="divide-y divide-line">
-          <PaymentRow name="Online payment" note="Paid through Razorpay" bucket={online} variant="main" />
-          <PaymentRow name="Cash on delivery" note="Paid in cash at the door" bucket={cod} variant="main" />
-          <PaymentRow name="Cash collected" note="Delivered, cash received" bucket={codCollected} variant="sub" />
-          <PaymentRow name="Cash to collect" note="Placed, not delivered yet" bucket={codToCollect} variant="sub" />
-          <PaymentRow name="All sold orders" bucket={overall} variant="total" />
+          <PaymentRow name="Online payment" pay="online" note="Paid online" bucket={online} variant="main" />
+          <PaymentRow name="Cash on delivery" pay="cod" note="Paid in cash at the door" bucket={cod} variant="main" />
+          <PaymentRow name="Cash collected" pay="cod-collected" note="Delivered, cash received" bucket={codCollected} variant="sub" />
+          <PaymentRow name="Cash to collect" pay="cod-due" note="Placed, not delivered yet" bucket={codToCollect} variant="sub" />
+          <PaymentRow name="All sold orders" pay="sales" bucket={overall} variant="total" />
         </ul>
       </div>
 
@@ -245,9 +294,24 @@ export function SalesBreakdown({ products, payments, notCounted }: Props) {
           </li>
           <li>
             <span className="font-semibold text-ink">Not counted:</span>{" "}
-            {leftOut === 0
-              ? "nothing has been left out yet."
-              : `${plural(notCounted.notPaid, "abandoned or failed checkout", "abandoned or failed checkouts")}, ${notCounted.refunded} refunded, ${notCounted.cancelled} cancelled.`}
+            {leftOut === 0 ? (
+              "nothing has been left out yet."
+            ) : (
+              <>
+                <Link href="/admin/orders?unpaid=1" className={LINK}>
+                  {plural(notCounted.notPaid, "abandoned or failed checkout", "abandoned or failed checkouts")}
+                </Link>
+                ,{" "}
+                <Link href={ordersResultsHref({ pay: "refunded" })} className={LINK}>
+                  {notCounted.refunded} refunded
+                </Link>
+                ,{" "}
+                <Link href={ordersResultsHref({ pay: "sales", stage: "CANCELLED" })} className={LINK}>
+                  {notCounted.cancelled} cancelled
+                </Link>
+                .
+              </>
+            )}
           </li>
           <li>
             The price is what the customer was charged at checkout, so changing a price later never

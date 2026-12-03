@@ -5,6 +5,8 @@ import { OrdersOverview } from "@/components/orders/OrdersOverview";
 import { CheckPayments } from "@/components/admin/CheckPayments";
 import { UnpaidCheckouts } from "@/components/admin/UnpaidCheckouts";
 import { RECONCILE_DAYS } from "@/lib/reconcile";
+import { OrderFilters } from "@/components/admin/OrderFilters";
+import { matchesFilter, parseOrderFilter, sumOrders } from "@/lib/order-filters";
 import { requireStaffPage } from "@/lib/staff-session";
 
 export const dynamic = "force-dynamic";
@@ -13,15 +15,22 @@ export const dynamic = "force-dynamic";
 const UNPAID_SHOWN = 50;
 const UNPAID_FILTER: Prisma.OrderWhereInput = { paymentStatus: { in: ["PENDING", "FAILED"] } };
 
-export default async function AdminOrdersPage() {
+export default async function AdminOrdersPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   await requireStaffPage("admin");
+
+  const params = await searchParams;
+  const filter = parseOrderFilter(params);
 
   const [orders, counts, unpaidCount, unpaid] = await Promise.all([
     prisma.order.findMany({
       where: PLACED_ORDER_FILTER,
       orderBy: { createdAt: "desc" },
       include: {
-        items: { select: { id: true, name: true, sizeLabel: true, quantity: true } },
+        items: { select: { id: true, name: true, sizeLabel: true, quantity: true, price: true } },
       },
     }),
     prisma.order.groupBy({
@@ -48,6 +57,8 @@ export default async function AdminOrdersPage() {
     }),
   ]);
 
+  const matching = orders.filter((order) => matchesFilter(order, filter));
+
   return (
     <div>
       <div>
@@ -60,11 +71,20 @@ export default async function AdminOrdersPage() {
 
       <div className="mt-8 space-y-4">
         <CheckPayments days={RECONCILE_DAYS} />
-        <UnpaidCheckouts rows={unpaid} total={unpaidCount} />
+        <UnpaidCheckouts rows={unpaid} total={unpaidCount} open={params.unpaid === "1"} />
       </div>
 
       <div className="mt-8">
-        <OrdersOverview orders={orders} counts={counts} basePath="/admin/orders" />
+        <OrdersOverview
+          orders={orders}
+          counts={counts}
+          basePath="/admin/orders"
+          filters={{
+            current: filter,
+            matching,
+            panel: <OrderFilters filter={filter} sums={sumOrders(matching)} />,
+          }}
+        />
       </div>
     </div>
   );

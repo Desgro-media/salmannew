@@ -26,11 +26,11 @@ export interface UnpaidRow {
  * unpaid gets shipped, but listed, so that no order in the database is invisible.
  * Closed by default and needs no client JavaScript.
  */
-export function UnpaidCheckouts({ rows, total }: { rows: UnpaidRow[]; total: number }) {
+export function UnpaidCheckouts({ rows, total, open }: { rows: UnpaidRow[]; total: number; open?: boolean }) {
   if (total === 0) return null;
 
   return (
-    <details className="border border-line bg-paper">
+    <details open={open} className="border border-line bg-paper">
       <summary className="flex min-h-14 cursor-pointer items-center px-4 py-3 text-xs font-semibold uppercase tracking-[0.1em] hover:bg-paper-2/60 sm:px-6">
         Unpaid checkouts ({total}) &mdash; do not ship
       </summary>

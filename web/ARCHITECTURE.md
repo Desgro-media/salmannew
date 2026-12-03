@@ -439,6 +439,12 @@ An online order is marked paid only by the customer's browser (`/api/payments/ve
 
 ---
 
+### 9.12 Order filters — `lib/order-filters.ts`
+
+`/admin/orders` filters by `?pay=`, `?stage=`, `?from=` and `?to=` (days in India). The tiles and stage chips there, and the sales figures on `/admin`, link to these addresses. `pay` with `stage=not-cancelled` selects the same orders as `SOLD_ORDER_FILTER`, so a clicked amount equals the total of the list it opens — change one, change the other. `pay=unrecorded` is online `PAID` orders with no `razorpayOrderId`: the ones from before payments existed, which the migration marked paid. They are still counted in the sales figures.
+
+---
+
 ## 10. Known gaps & stale docs
 
 - **`README.md`** and the header comment in **`lib/orders.ts`** both say checkout doesn't persist. **It does now** (§9.2) — those docs predate commit `8737e3d` and should be corrected/removed.
