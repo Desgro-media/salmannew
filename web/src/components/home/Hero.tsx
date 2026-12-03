@@ -147,10 +147,10 @@ export function Hero() {
             `transform` outright and nothing fights it for the property.
 
             Three nested layers because each owns a different transform with its
-            own lifetime — pointer parallax, a one-shot entrance, and the idle
-            loop. Stacking them beats trying to reconcile all three on one
-            element, and every one animates transform/opacity only, so this
-            whole thing lives on the compositor. */}
+            own lifetime — pointer parallax with the one-shot entrance, the idle
+            loop, and the cursor tilt. Stacking them beats trying to reconcile
+            all three on one element. The idle loop is CSS on purpose: it never
+            stops, so it must not need JavaScript on every frame. */}
         {/* Taken out of flow deliberately. In flow the mark's own height pushes
             the bottom row (Shop Now / Explore Collection) below the fold on a
             laptop; centred as an overlay it can be as large as it likes while
@@ -218,29 +218,12 @@ export function Hero() {
               }}
             />
 
-            {/* L2 — idle drift. Durations are deliberately non-harmonic so the
-                four cycles never come back into phase; the mark breathes rather
-                than ticks. The slow rotateY sway is what keeps the extrusion
-                readable on touch devices, where there is no cursor to tilt it. */}
-            <motion.div
-              animate={
-                reduceMotion
-                  ? undefined
-                  : {
-                      scale: [1, 1.04, 1],
-                      y: [0, -12, 0],
-                      rotate: [0, 1.1, 0, -1.1, 0],
-                      rotateY: [0, 9, 0, -9, 0],
-                    }
-              }
-              transition={{
-                scale: { duration: 7, repeat: Infinity, ease: "easeInOut" },
-                y: { duration: 9, repeat: Infinity, ease: "easeInOut" },
-                rotate: { duration: 13, repeat: Infinity, ease: "easeInOut" },
-                rotateY: { duration: 17, repeat: Infinity, ease: "easeInOut" },
-              }}
+            {/* L2 — idle drift (see --animate-hero-drift in globals.css). The
+                slow sway is what keeps the extrusion readable on touch devices,
+                where there is no cursor to tilt it. */}
+            <div
               style={{ transformStyle: "preserve-3d", willChange: "transform" }}
-              className="relative h-full w-full"
+              className="relative h-full w-full animate-hero-drift motion-reduce:animate-none"
             >
               {/* L3 — the cursor tilt, kept on its own element so it composes
                   with the sway above instead of fighting it for rotateY. */}
@@ -275,7 +258,7 @@ export function Hero() {
                   <use href={`#${MARK_ID}`} fill={`url(#${MARK_FACE_GRADIENT_ID})`} />
                 </svg>
               </motion.div>
-            </motion.div>
+            </div>
           </motion.div>
         </div>
 

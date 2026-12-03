@@ -29,6 +29,10 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
         smoothWheel: !reducedMotion,
         wheelMultiplier: 1,
         touchMultiplier: 1.15,
+        // Shift + wheel means "scroll sideways". Browsers do not all report it
+        // that way, so leave it to them or it would move the page instead of the
+        // product row under the cursor.
+        virtualScroll: ({ event }) => !event.shiftKey,
       }}
     >
       {children}

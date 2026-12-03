@@ -33,9 +33,13 @@ export function HorizontalScroller({
 
   return (
     <div className="relative">
+      {/* Only sideways gestures are left to the row. A plain data-lenis-prevent
+          also hands it the up/down wheel, which then fights the smooth scroll
+          still in progress: the page freezes and drops input whenever the
+          cursor passes over a row. */}
       <div
         ref={ref}
-        data-lenis-prevent
+        data-lenis-prevent-horizontal
         onScroll={updateScrollState}
         className={clsx(
           "no-scrollbar flex gap-5 overflow-x-auto overflow-y-hidden pb-4",
