@@ -39,6 +39,9 @@ export const LIMITS = {
   reviewCustomer: { max: 30, windowSeconds: HOUR },
   photoCustomer: { max: 40, windowSeconds: HOUR },
   photoIp: { max: 60, windowSeconds: HOUR },
+  // Not about abuse: the orders page asks Razorpay by itself, and once every few
+  // minutes is plenty however often it is opened.
+  autoPaymentCheck: { max: 1, windowSeconds: 5 * MINUTE },
 } satisfies Record<string, Limit>;
 
 export type LimitName = keyof typeof LIMITS;

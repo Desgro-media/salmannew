@@ -10,6 +10,7 @@ import { OrderTimeline } from "@/components/orders/OrderTimeline";
 import { isPostbridgeEnabled } from "@/lib/postbridge";
 import { isShippable, loadShipment } from "@/lib/postbridge-orders";
 import { requireStaffPage } from "@/lib/staff-session";
+import { recoveredAt } from "@/lib/recovered";
 
 export const dynamic = "force-dynamic";
 
@@ -45,6 +46,8 @@ export default async function AdminOrderDetailPage({
 
   if (!order) notFound();
 
+  const foundAt = await recoveredAt(order.orderNumber);
+
   // Only reaches PostBridge when the order has a tracking number to look up.
   const shipment = await loadShipment(order);
 
@@ -68,10 +71,18 @@ export default async function AdminOrderDetailPage({
         <p className="text-2xl font-black">{formatPrice(order.total)}</p>
       </div>
 
+      {foundAt && (
+        <p className="mt-6 border border-ink bg-gold/15 px-4 py-3 text-sm">
+          <strong>Found by payment check on {stampFormatter.format(foundAt)}.</strong> The customer had
+          paid, but the order had not appeared. It was not sent to PostBridge automatically, so check
+          it has not already been shipped.
+        </p>
+      )}
+
       {(order.paymentStatus === "PENDING" || order.paymentStatus === "FAILED") && (
         <p role="alert" className="mt-6 border border-red-700 px-4 py-3 text-sm text-red-700">
           <strong>Not marked as paid, so don&rsquo;t ship this yet.</strong> If the customer says
-          they paid, use &ldquo;Check Razorpay for missed payments&rdquo; on the All orders page.
+          they paid, use &ldquo;Check last 90 days&rdquo; on the All orders page.
         </p>
       )}
 

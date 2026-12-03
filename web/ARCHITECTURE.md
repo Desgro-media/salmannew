@@ -434,14 +434,16 @@ A second way to pay, chosen at checkout. Online orders are real once Razorpay co
 An online order is marked paid only by the customer's browser (`/api/payments/verify`) or Razorpay's webhook. If both miss, the money is in Razorpay while the order stays `PENDING`/`FAILED` and is left out of the packing queue.
 
 - `/admin/orders` lists those under **Unpaid checkouts**, apart from the queue.
-- **Check Razorpay for missed payments** (`POST /api/admin/payments/reconcile`) reads the last `RECONCILE_DAYS` of payments and marks an order paid only for a captured, unrefunded INR payment of at least the order total. It calls `settleOrder()`, not `markOrderPaid()`: no owner email, PostBridge or Meta. Each recovery is written to the audit log as `RECOVER_PAYMENT`.
+- The check (`POST /api/admin/payments/reconcile`) runs by itself when `/admin/orders` is opened (`?auto=1`, last `AUTO_RECONCILE_DAYS`, at most once in 5 minutes) and on the **Check last 90 days** button (`RECONCILE_DAYS`). It marks an order paid only for a captured, unrefunded INR payment of at least the order total, and leaves anything paid in the last `GRACE_MINUTES` to the browser and webhook.
+- It calls `settleOrder()`, not `markOrderPaid()`: the owner gets a "Missed order found" email, but nothing goes to PostBridge or Meta.
+- Each recovery is written to the audit log as `RECOVER_PAYMENT`. `lib/recovered.ts` reads those lines to mark the order in the list and on its page, so do not trim them.
 - The database stores UTC and Vercel runs in UTC, so **every date formatter must pass `timeZone: SHOP_TIME_ZONE`**.
 
 ---
 
 ### 9.12 Order filters — `lib/order-filters.ts`
 
-`/admin/orders` filters by `?pay=`, `?stage=`, `?from=` and `?to=` (days in India). The tiles and stage chips there, and the sales figures on `/admin`, link to these addresses. `pay` with `stage=not-cancelled` selects the same orders as `SOLD_ORDER_FILTER`, so a clicked amount equals the total of the list it opens — change one, change the other. `pay=unrecorded` is online `PAID` orders with no `razorpayOrderId`: the ones from before payments existed, which the migration marked paid. They are still counted in the sales figures.
+`/admin/orders` filters by `?q=` (order number, name, email or phone), `?pay=`, `?date=` (one day in India) and `?stage=`. The form offers only the first three, with a short list of `pay` choices. The tiles and stage chips there, and the sales figures on `/admin`, link to these addresses. `pay` with `stage=not-cancelled` selects the same orders as `SOLD_ORDER_FILTER`, so a clicked amount equals the total of the list it opens — change one, change the other. `pay=unrecorded` is online `PAID` orders with no `razorpayOrderId`: the ones from before payments existed, which the migration marked paid. They are still counted in the sales figures.
 
 ---
 
@@ -462,7 +464,7 @@ An online order is marked paid only by the customer's browser (`/api/payments/ve
 
 | Symptom | Start here |
 |---|---|
-| Customer paid but the order isn't in the admin | `/admin/orders` → **Check Razorpay for missed payments** (§9.11). If it keeps happening, check the webhook's delivery log in Razorpay |
+| Customer paid but the order isn't in the admin | `/admin/orders` → **Check last 90 days** (§9.11). If it keeps happening, check the webhook's delivery log in Razorpay |
 | Dev server won't load any product/shop/admin page | Is Postgres up? `docker compose up -d` in `web/`, check `DATABASE_URL` in `.env` |
 | "Invalid credentials" on admin login even with the right password | Check `SESSION_SECRET` is actually set — a missing secret used to masquerade as this exact error (fixed, but worth re-checking if it regresses); `lib/auth.ts`, `app/api/admin/login/route.ts` |
 | Admin pages redirect to `/admin/login` unexpectedly | Cookie `sp_admin_session` expired/missing/invalid — `src/proxy.ts`, `lib/auth.ts` `verifySessionToken` |

@@ -114,10 +114,13 @@ export default async function ProductPurchasersPage({
                     </div>
                   </td>
                   <td className="py-3 pr-4 text-ink-soft">
-                    {item.order.createdAt.toLocaleDateString("en-IN", {
+                    {item.order.createdAt.toLocaleString("en-IN", {
                       day: "numeric",
                       month: "short",
                       year: "numeric",
+                      hour: "numeric",
+                      minute: "2-digit",
+                      hour12: true,
                       timeZone: SHOP_TIME_ZONE,
                     })}
                   </td>

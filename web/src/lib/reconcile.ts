@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { settleOrder } from "@/lib/payments";
+import { notifyOwnerAfterResponse, settleOrder } from "@/lib/payments";
 import { listRazorpayPayments, toPaise, type RazorpayPayment } from "@/lib/razorpay";
 
 /**
@@ -11,8 +11,17 @@ import { listRazorpayPayments, toPaise, type RazorpayPayment } from "@/lib/razor
  * money, so this asks it.
  */
 
-/** How far back a check looks. */
+/** How far back the button looks. */
 export const RECONCILE_DAYS = 90;
+/** How far back the automatic check looks: usually a single call to Razorpay. */
+export const AUTO_RECONCILE_DAYS = 14;
+
+/**
+ * A payment this fresh is left alone. The browser and the webhook are probably
+ * still on their way, and they do what a check does not: send the order to
+ * PostBridge and Meta. Beating them to it would silently skip both.
+ */
+export const GRACE_MINUTES = 15;
 
 const PAGE_SIZE = 100;
 const MAX_PAGES = 30;
@@ -85,12 +94,18 @@ async function recentPayments(from: number) {
 }
 
 /**
- * Marks as paid every unpaid order Razorpay holds the money for. Safe to run any
- * number of times. It deliberately sends nothing: no email, no PostBridge, no Meta.
+ * Marks as paid every unpaid order Razorpay holds the money for, and emails the
+ * owner about each. Safe to run any number of times. It deliberately sends nothing
+ * to PostBridge or Meta. Call it only while handling a request: the email goes out
+ * after the response.
  */
-export async function reconcilePayments(now: Date = new Date()): Promise<ReconcileResult> {
-  const from = Math.floor(now.getTime() / 1000) - RECONCILE_DAYS * 24 * 60 * 60;
-  const { payments, truncated } = await recentPayments(from);
+export async function reconcilePayments(
+  days: number = RECONCILE_DAYS,
+  now: Date = new Date(),
+): Promise<ReconcileResult> {
+  const nowSeconds = Math.floor(now.getTime() / 1000);
+  const settledBy = nowSeconds - GRACE_MINUTES * 60;
+  const { payments, truncated } = await recentPayments(nowSeconds - days * 24 * 60 * 60);
 
   const byOrder = new Map<string, RazorpayPayment[]>();
   for (const payment of payments) {
@@ -123,7 +138,9 @@ export async function reconcilePayments(now: Date = new Date()): Promise<Reconci
     if (order.paymentStatus !== "PENDING" && order.paymentStatus !== "FAILED") continue;
 
     const razorpayOrderId = order.razorpayOrderId!;
-    const verdict = judgePayments(order.total, byOrder.get(razorpayOrderId)!);
+    const attempts = byOrder.get(razorpayOrderId)!;
+    if (attempts.some((payment) => payment.created_at > settledBy)) continue;
+    const verdict = judgePayments(order.total, attempts);
     if (!verdict) continue;
 
     const { id, orderNumber, customerFullName, total } = order;
@@ -142,6 +159,7 @@ export async function reconcilePayments(now: Date = new Date()): Promise<Reconci
     });
     // False if the webhook got there in the meantime.
     if (settled?.justPaid) {
+      notifyOwnerAfterResponse({ ...settled.order, foundLater: true });
       result.recovered.push({ id, orderNumber, customerFullName, total, paymentId });
     }
   }
@@ -150,7 +168,7 @@ export async function reconcilePayments(now: Date = new Date()): Promise<Reconci
   for (const [razorpayOrderId, attempts] of byOrder) {
     if (known.has(razorpayOrderId)) continue;
     for (const payment of attempts) {
-      if (payment.status !== "captured" || payment.amount_refunded > 0) continue;
+      if (payment.status !== "captured" || payment.amount_refunded > 0 || payment.created_at > settledBy) continue;
       result.unmatched.push({
         paymentId: payment.id,
         amount: payment.amount / 100,

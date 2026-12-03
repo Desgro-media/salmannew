@@ -15,6 +15,8 @@ export interface NewOrderSummary {
   customerState: string;
   customerPincode: string;
   items: { name: string; sizeLabel: string; quantity: number; price: number }[];
+  /** The Razorpay check found this payment after the fact (lib/reconcile.ts). */
+  foundLater?: boolean;
 }
 
 function escapeHtml(value: string): string {
@@ -63,9 +65,11 @@ export async function notifyOwnerOfNewOrder(order: NewOrderSummary): Promise<voi
 
   const html = `
     <div style="font-family:sans-serif;font-size:14px;color:#1a1a1a;">
-      <h2 style="margin:0 0 4px;">New order — ${escapeHtml(order.orderNumber)}</h2>
+      <h2 style="margin:0 0 4px;">${order.foundLater ? "Missed order found" : "New order"} — ${escapeHtml(order.orderNumber)}</h2>
       <p style="margin:0 0 16px;">${
-        isCod
+        order.foundLater
+          ? `${escapeHtml(order.customerFullName)} paid <strong>₹${order.total}</strong> earlier, but the order had not appeared in your admin. It has been added now. <strong>It was not sent to PostBridge:</strong> check it has not already been shipped, then ship it.`
+          : isCod
           ? `${escapeHtml(order.customerFullName)} placed a <strong>cash on delivery</strong> order. <strong>Collect ₹${order.total} in cash</strong> when it is delivered.`
           : `${escapeHtml(order.customerFullName)} just paid <strong>₹${order.total}</strong>.`
       }</p>
@@ -94,7 +98,7 @@ export async function notifyOwnerOfNewOrder(order: NewOrderSummary): Promise<voi
 
   await sendEmail({
     to: [{ email: recipient }],
-    subject: `New order ${order.orderNumber} — ₹${order.total}${isCod ? " (cash on delivery)" : ""}`,
+    subject: `${order.foundLater ? "Missed order found" : "New order"} ${order.orderNumber} — ₹${order.total}${isCod ? " (cash on delivery)" : ""}`,
     html,
   });
 }
