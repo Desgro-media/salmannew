@@ -2,10 +2,12 @@ import { prisma } from "@/lib/db";
 import { DeliveryBoyForm } from "@/components/admin/DeliveryBoyForm";
 import { DeleteDeliveryBoyButton } from "@/components/admin/DeleteDeliveryBoyButton";
 import { requireStaffPage } from "@/lib/staff-session";
+import { SHOP_TIME_ZONE } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
 const dateFormatter = new Intl.DateTimeFormat("en-IN", {
+  timeZone: SHOP_TIME_ZONE,
   day: "numeric",
   month: "short",
   year: "numeric",

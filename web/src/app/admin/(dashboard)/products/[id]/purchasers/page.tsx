@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { getPurchaseStatsForProduct, SOLD_ORDER_FILTER } from "@/lib/purchase-stats";
-import { formatPrice } from "@/lib/format";
+import { formatPrice, SHOP_TIME_ZONE } from "@/lib/format";
 import { requireStaffPage } from "@/lib/staff-session";
 
 const PAGE_SIZE = 20;
@@ -118,6 +118,7 @@ export default async function ProductPurchasersPage({
                       day: "numeric",
                       month: "short",
                       year: "numeric",
+                      timeZone: SHOP_TIME_ZONE,
                     })}
                   </td>
                 </tr>

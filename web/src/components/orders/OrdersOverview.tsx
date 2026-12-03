@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { clsx } from "clsx";
-import { formatPrice } from "@/lib/format";
+import { formatPrice, SHOP_TIME_ZONE } from "@/lib/format";
 import { ALL_ORDER_STATUSES, ORDER_STATUS_LABEL, OrderStatus } from "@/lib/order-status";
 import { PaymentMethod, PaymentStatus } from "@/lib/payment-status";
 
 const dateFormatter = new Intl.DateTimeFormat("en-IN", {
+  timeZone: SHOP_TIME_ZONE,
   day: "numeric",
   month: "short",
   year: "numeric",

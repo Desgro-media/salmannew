@@ -44,12 +44,11 @@ export default async function AdminProductsPage() {
   const totals = rows.reduce(
     (acc, row) => {
       const s = stats.get(row.id) ?? EMPTY_PURCHASE_STATS;
-      acc.buyers += s.uniqueBuyerCount;
       acc.units += s.totalUnitsSold;
       acc.revenue += s.totalRevenue;
       return acc;
     },
-    { buyers: 0, units: 0, revenue: 0 },
+    { units: 0, revenue: 0 },
   );
 
   // Orders can't outlive their product (the relation is Restrict, and retiring
@@ -100,7 +99,7 @@ export default async function AdminProductsPage() {
           </p>
         </div>
         <div className="bg-paper px-3 py-4 sm:px-6 sm:py-5">
-          <p className="text-xl font-black sm:text-2xl">{totals.buyers}</p>
+          <p className="text-xl font-black sm:text-2xl">{payments.buyers}</p>
           <p className="mt-0.5 text-[10px] uppercase tracking-[0.1em] text-ink-soft sm:text-xs">
             Buyers
           </p>

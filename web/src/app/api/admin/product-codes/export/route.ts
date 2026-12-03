@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { loadProductCodeRows, toCsv } from "@/lib/product-code-list";
 import { requireStaff } from "@/lib/staff-session";
+import { SHOP_TIME_ZONE } from "@/lib/format";
 
 // Access is enforced by proxy.ts, which guards /api/admin/:path* — same as the
 // other admin routes.
@@ -17,7 +18,7 @@ export async function GET(request: Request) {
 
   const includeRetired = new URL(request.url).searchParams.get("retired") === "1";
   const rows = await loadProductCodeRows({ includeRetired });
-  const day = new Date().toISOString().slice(0, 10);
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: SHOP_TIME_ZONE }).format(new Date());
 
   return new Response(toCsv(rows), {
     headers: {

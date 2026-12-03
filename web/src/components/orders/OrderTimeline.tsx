@@ -7,6 +7,7 @@ import {
   isCancelled,
   timelineIndex,
 } from "@/lib/order-status";
+import { SHOP_TIME_ZONE } from "@/lib/format";
 
 export interface TimelineEvent {
   status: OrderStatus;
@@ -15,6 +16,7 @@ export interface TimelineEvent {
 }
 
 const stampFormatter = new Intl.DateTimeFormat("en-IN", {
+  timeZone: SHOP_TIME_ZONE,
   day: "numeric",
   month: "short",
   hour: "numeric",
