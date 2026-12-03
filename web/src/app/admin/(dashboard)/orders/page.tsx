@@ -7,6 +7,7 @@ import { UnpaidCheckouts } from "@/components/admin/UnpaidCheckouts";
 import { RECONCILE_DAYS } from "@/lib/reconcile";
 import { OrderFilters } from "@/components/admin/OrderFilters";
 import { matchesFilter, parseOrderFilter, sumOrders } from "@/lib/order-filters";
+import { recoveredOrders } from "@/lib/recovered";
 import { requireStaffPage } from "@/lib/staff-session";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +26,7 @@ export default async function AdminOrdersPage({
   const params = await searchParams;
   const filter = parseOrderFilter(params);
 
-  const [orders, counts, unpaidCount, unpaid] = await Promise.all([
+  const [placed, counts, unpaidCount, unpaid, recovered] = await Promise.all([
     prisma.order.findMany({
       where: PLACED_ORDER_FILTER,
       orderBy: { createdAt: "desc" },
@@ -55,8 +56,10 @@ export default async function AdminOrdersPage({
         customerFullName: true,
       },
     }),
+    recoveredOrders(),
   ]);
 
+  const orders = placed.map((order) => ({ ...order, recovered: recovered.has(order.orderNumber) }));
   const matching = orders.filter((order) => matchesFilter(order, filter));
 
   return (

@@ -10,6 +10,9 @@ const dateFormatter = new Intl.DateTimeFormat("en-IN", {
   day: "numeric",
   month: "short",
   year: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+  hour12: true,
 });
 
 export interface OrderListRow {
@@ -22,6 +25,8 @@ export interface OrderListRow {
   createdAt: Date;
   customerFullName: string;
   customerEmail: string;
+  /** Added by the Razorpay payment check. */
+  recovered?: boolean;
   items: { id: string; name: string; sizeLabel: string; quantity: number }[];
 }
 
@@ -50,7 +55,7 @@ export function OrdersOverview({
   // exactly as many orders as it says.
   const current = filters?.current;
   const isOn = (stage: StageFilter | undefined) =>
-    Boolean(current) && current!.stage === stage && !current!.pay && !current!.from && !current!.to;
+    Boolean(current) && current!.stage === stage && !current!.pay && !current!.date && !current!.q;
 
   const tiles: { label: string; value: number; stage: StageFilter | undefined }[] = [
     { label: "Total", value: orders.length, stage: undefined },
@@ -160,6 +165,16 @@ export function OrdersOverview({
                         {order.paymentStatus === PaymentStatus.COD_PENDING
                           ? "COD · cash due"
                           : "COD"}
+                      </span>
+                    )}
+                    {order.paymentStatus === PaymentStatus.REFUNDED && (
+                      <span className="rounded-full border border-red-700 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-red-700">
+                        Refunded
+                      </span>
+                    )}
+                    {order.recovered && (
+                      <span className="rounded-full bg-gold px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-ink">
+                        Found by payment check
                       </span>
                     )}
                   </div>
