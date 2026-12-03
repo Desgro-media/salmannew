@@ -64,6 +64,62 @@
   /* The same pop for the shop cards, where no strike is drawn first — so there
      is no cut to wait for and it starts almost at once. */
   --animate-price-pop: price-land 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.15s both;
+  /* The hero mark's idle drift: four cycles whose lengths never line up, so it
+     breathes rather than ticks. Each animates its own property so they can run
+     together on one element. Kept in CSS so the browser runs them off the main
+     thread; driven from JS they cost work on every frame for as long as the page
+     was open, which showed up as scroll lag. */
+  --animate-hero-drift:
+    hero-breathe 7s ease-in-out infinite, hero-bob 9s ease-in-out infinite,
+    hero-roll 13s ease-in-out infinite, hero-sway 17s ease-in-out infinite;
+
+  @keyframes hero-breathe {
+    0%,
+    100% {
+      scale: 1;
+    }
+    50% {
+      scale: 1.04;
+    }
+  }
+
+  @keyframes hero-bob {
+    0%,
+    100% {
+      translate: 0 0;
+    }
+    50% {
+      translate: 0 -12px;
+    }
+  }
+
+  @keyframes hero-roll {
+    0%,
+    50%,
+    100% {
+      rotate: 0deg;
+    }
+    25% {
+      rotate: 1.1deg;
+    }
+    75% {
+      rotate: -1.1deg;
+    }
+  }
+
+  @keyframes hero-sway {
+    0%,
+    50%,
+    100% {
+      transform: rotateY(0deg);
+    }
+    25% {
+      transform: rotateY(9deg);
+    }
+    75% {
+      transform: rotateY(-9deg);
+    }
+  }
 
   @keyframes price-land {
     0%,
