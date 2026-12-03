@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { formatPrice } from "@/lib/format";
+import { formatPrice, SHOP_TIME_ZONE } from "@/lib/format";
 import { ORDER_STATUS_LABEL, type OrderStatus } from "@/lib/order-status";
 import type { ShipmentView } from "@/lib/shipment";
 import { OrderTimeline, type TimelineEvent } from "./OrderTimeline";
@@ -23,6 +23,7 @@ interface TrackedOrder {
 }
 
 const dateFormatter = new Intl.DateTimeFormat("en-IN", {
+  timeZone: SHOP_TIME_ZONE,
   day: "numeric",
   month: "long",
   year: "numeric",

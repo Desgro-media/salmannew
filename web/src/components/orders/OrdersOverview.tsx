@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { clsx } from "clsx";
-import { formatPrice } from "@/lib/format";
+import { formatPrice, SHOP_TIME_ZONE } from "@/lib/format";
 import { ALL_ORDER_STATUSES, ORDER_STATUS_LABEL, OrderStatus } from "@/lib/order-status";
 import { PaymentMethod, PaymentStatus } from "@/lib/payment-status";
+import { isFiltering, ordersHref, type OrderFilter, type StageFilter } from "@/lib/order-filters";
 
 const dateFormatter = new Intl.DateTimeFormat("en-IN", {
+  timeZone: SHOP_TIME_ZONE,
   day: "numeric",
   month: "short",
   year: "numeric",
@@ -27,10 +29,14 @@ export function OrdersOverview({
   orders,
   counts,
   basePath,
+  filters,
 }: {
+  /** Every placed order: what the figures at the top count. */
   orders: OrderListRow[];
   counts: { status: OrderStatus; _count: { _all: number } }[];
   basePath: string;
+  /** Admin only: makes the figures clickable and lists just what the filter matches. */
+  filters?: { current: OrderFilter; matching: OrderListRow[]; panel: React.ReactNode };
 }) {
   const countFor = new Map(counts.map((row) => [row.status, row._count._all]));
   // Anything not yet delivered or cancelled still needs someone to act on it.
@@ -38,40 +44,93 @@ export function OrdersOverview({
     (o) => o.status !== OrderStatus.DELIVERED && o.status !== OrderStatus.CANCELLED,
   ).length;
 
+  const shown = filters ? filters.matching : orders;
+
+  // A figure is "on" only when it is the whole filter, so the list below holds
+  // exactly as many orders as it says.
+  const current = filters?.current;
+  const isOn = (stage: StageFilter | undefined) =>
+    Boolean(current) && current!.stage === stage && !current!.pay && !current!.from && !current!.to;
+
+  const tiles: { label: string; value: number; stage: StageFilter | undefined }[] = [
+    { label: "Total", value: orders.length, stage: undefined },
+    { label: "In progress", value: openCount, stage: "open" },
+    { label: "Delivered", value: countFor.get(OrderStatus.DELIVERED) ?? 0, stage: OrderStatus.DELIVERED },
+    { label: "Cancelled", value: countFor.get(OrderStatus.CANCELLED) ?? 0, stage: OrderStatus.CANCELLED },
+  ];
+
   return (
     <div>
       <div className="grid grid-cols-2 gap-px overflow-hidden border border-line bg-line sm:grid-cols-4">
-        <div className="bg-paper px-6 py-5">
-          <p className="text-2xl font-black">{orders.length}</p>
-          <p className="mt-0.5 text-xs uppercase tracking-[0.1em] text-ink-soft">Total</p>
-        </div>
-        <div className="bg-paper px-6 py-5">
-          <p className="text-2xl font-black">{openCount}</p>
-          <p className="mt-0.5 text-xs uppercase tracking-[0.1em] text-ink-soft">In progress</p>
-        </div>
-        <div className="bg-paper px-6 py-5">
-          <p className="text-2xl font-black">{countFor.get(OrderStatus.DELIVERED) ?? 0}</p>
-          <p className="mt-0.5 text-xs uppercase tracking-[0.1em] text-ink-soft">Delivered</p>
-        </div>
-        <div className="bg-paper px-6 py-5">
-          <p className="text-2xl font-black">{countFor.get(OrderStatus.CANCELLED) ?? 0}</p>
-          <p className="mt-0.5 text-xs uppercase tracking-[0.1em] text-ink-soft">Cancelled</p>
-        </div>
+        {tiles.map(({ label, value, stage }) => {
+          const on = isOn(stage);
+          const body = (
+            <>
+              <p className="text-2xl font-black">{value}</p>
+              <p className={clsx("mt-0.5 text-xs uppercase tracking-[0.1em]", on ? "text-paper" : "text-ink-soft")}>
+                {label}
+              </p>
+            </>
+          );
+          return filters ? (
+            <Link
+              key={label}
+              href={ordersHref({ stage })}
+              scroll={false}
+              aria-current={on ? "true" : undefined}
+              className={clsx("block px-6 py-5", on ? "bg-ink text-paper" : "bg-paper hover:bg-paper-2")}
+            >
+              {body}
+            </Link>
+          ) : (
+            <div key={label} className="bg-paper px-6 py-5">
+              {body}
+            </div>
+          );
+        })}
       </div>
 
       <div className="mt-6 flex flex-wrap gap-2 text-xs text-ink-soft">
-        {ALL_ORDER_STATUSES.map((status) => (
-          <span key={status} className="border border-line px-2.5 py-1">
-            {ORDER_STATUS_LABEL[status]}: <strong className="text-ink">{countFor.get(status) ?? 0}</strong>
-          </span>
-        ))}
+        {ALL_ORDER_STATUSES.map((status) => {
+          const on = isOn(status);
+          const body = (
+            <>
+              {ORDER_STATUS_LABEL[status]}:{" "}
+              <strong className={on ? "text-paper" : "text-ink"}>{countFor.get(status) ?? 0}</strong>
+            </>
+          );
+          return filters ? (
+            <Link
+              key={status}
+              href={ordersHref({ stage: status })}
+              scroll={false}
+              aria-current={on ? "true" : undefined}
+              className={clsx(
+                "flex min-h-11 items-center gap-1 border px-3 md:min-h-0 md:px-2.5 md:py-1",
+                on ? "border-ink bg-ink text-paper" : "border-line hover:border-ink",
+              )}
+            >
+              {body}
+            </Link>
+          ) : (
+            <span key={status} className="border border-line px-2.5 py-1">
+              {body}
+            </span>
+          );
+        })}
       </div>
 
-      {orders.length === 0 ? (
-        <p className="mt-10 text-sm text-ink-soft">No orders have been placed yet.</p>
+      {filters && <div className="mt-6">{filters.panel}</div>}
+
+      {shown.length === 0 ? (
+        <p className="mt-10 text-sm text-ink-soft">
+          {filters && isFiltering(filters.current)
+            ? "No orders match this filter."
+            : "No orders have been placed yet."}
+        </p>
       ) : (
         <ul className="mt-8 divide-y divide-line border-y border-line">
-          {orders.map((order) => (
+          {shown.map((order) => (
             <li key={order.id}>
               {/* Stacks on phones rather than wrapping: a wrapped
                   justify-between row drops the right-hand column to its own

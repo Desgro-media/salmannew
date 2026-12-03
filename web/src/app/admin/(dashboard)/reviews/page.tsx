@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { Stars } from "@/components/ui/Stars";
 import { ReviewModerationButtons } from "@/components/admin/ReviewModerationButtons";
 import { requireStaffPage } from "@/lib/staff-session";
+import { SHOP_TIME_ZONE } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,7 @@ const dateFormatter = new Intl.DateTimeFormat("en-IN", {
   day: "numeric",
   month: "short",
   year: "numeric",
-  timeZone: "UTC",
+  timeZone: SHOP_TIME_ZONE,
 });
 
 export default async function AdminReviewsPage() {

@@ -96,6 +96,46 @@ export async function createRazorpayOrder(input: {
   return res.json();
 }
 
+/** One payment attempt as Razorpay holds it. Amounts are in paise. */
+export interface RazorpayPayment {
+  id: string;
+  order_id: string | null;
+  status: "created" | "authorized" | "captured" | "refunded" | "failed";
+  amount: number;
+  amount_refunded: number;
+  currency: string;
+  /** Seconds since 1970. */
+  created_at: number;
+}
+
+/** The account's payments since a moment, newest first, one page (at most 100) at a time. */
+export async function listRazorpayPayments(input: {
+  from: number;
+  count: number;
+  skip: number;
+}): Promise<RazorpayPayment[]> {
+  const { keyId, keySecret } = credentials();
+  const query = new URLSearchParams({
+    from: String(input.from),
+    count: String(input.count),
+    skip: String(input.skip),
+  });
+
+  const res = await fetch(`${API_BASE}/payments?${query}`, {
+    headers: {
+      Authorization: `Basic ${Buffer.from(`${keyId}:${keySecret}`).toString("base64")}`,
+    },
+    cache: "no-store",
+  });
+
+  if (!res.ok) {
+    throw new Error(`Razorpay payment list failed (${res.status}): ${await res.text()}`);
+  }
+
+  const body: { items: RazorpayPayment[] } = await res.json();
+  return body.items;
+}
+
 /**
  * Constant-time compare of two hex digests.
  *

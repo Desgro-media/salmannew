@@ -64,7 +64,37 @@ export async function markOrderPaid(input: {
   razorpayOrderId: string;
   razorpayPaymentId: string;
 }): Promise<{ orderNumber: string; estimatedDelivery: Date } | null> {
-  const result = await prisma.$transaction(async (tx) => {
+  const result = await settleOrder({ ...input, paidAt: new Date() });
+
+  if (!result) return null;
+
+  if (result.justPaid) {
+    notifyOwnerAfterResponse(result.order);
+    // The same once-per-order moment is the one to hand the parcel to PostBridge:
+    // `justPaid` is true for exactly one of the browser and the webhook, so the
+    // order is sent once, and a repeat would be a no-op at PostBridge anyway.
+    sendToPostbridgeAfterResponse(result.order.id);
+    reportPurchaseAfterResponse(result.order.id);
+  }
+
+  return { orderNumber: result.order.orderNumber, estimatedDelivery: result.order.estimatedDelivery };
+}
+
+/**
+ * The database half of becoming paid, and nothing else: no email, no courier, no
+ * ad platform. markOrderPaid() adds those for a payment happening now. The admin's
+ * Razorpay check (lib/reconcile.ts) calls this alone, because a payment found days
+ * later may belong to a parcel that has already been dealt with by hand.
+ *
+ * `justPaid` is false when the order was already settled; null means no order here
+ * has that Razorpay order id.
+ */
+export async function settleOrder(input: {
+  razorpayOrderId: string;
+  razorpayPaymentId: string;
+  paidAt: Date;
+}) {
+  return prisma.$transaction(async (tx) => {
     const order = await tx.order.findUnique({
       where: { razorpayOrderId: input.razorpayOrderId },
       select: {
@@ -97,7 +127,7 @@ export async function markOrderPaid(input: {
       data: {
         paymentStatus: "PAID",
         razorpayPaymentId: input.razorpayPaymentId,
-        paidAt: new Date(),
+        paidAt: input.paidAt,
       },
     });
 
@@ -109,19 +139,6 @@ export async function markOrderPaid(input: {
 
     return { order, justPaid: count > 0 };
   });
-
-  if (!result) return null;
-
-  if (result.justPaid) {
-    notifyOwnerAfterResponse(result.order);
-    // The same once-per-order moment is the one to hand the parcel to PostBridge:
-    // `justPaid` is true for exactly one of the browser and the webhook, so the
-    // order is sent once, and a repeat would be a no-op at PostBridge anyway.
-    sendToPostbridgeAfterResponse(result.order.id);
-    reportPurchaseAfterResponse(result.order.id);
-  }
-
-  return { orderNumber: result.order.orderNumber, estimatedDelivery: result.order.estimatedDelivery };
 }
 
 /**

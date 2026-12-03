@@ -36,6 +36,11 @@ export const SOLD_ORDER_FILTER = {
   status: { not: "CANCELLED" },
 } satisfies Prisma.OrderWhereInput;
 
+/** What makes two orders the same buyer: their email, however it was capitalised. */
+function buyerKey(email: string): string {
+  return email.trim().toLowerCase();
+}
+
 // Low-volume admin tool: aggregating in JS over all order items is simpler
 // and fast enough here than hand-rolling a raw SQL COUNT(DISTINCT ...) query.
 export async function getPurchaseStatsByProduct(): Promise<Map<string, ProductPurchaseStats>> {
@@ -54,7 +59,7 @@ export async function getPurchaseStatsByProduct(): Promise<Map<string, ProductPu
 
   for (const item of items) {
     const buyers = buyersByProduct.get(item.productId) ?? new Set<string>();
-    buyers.add(item.order.customerEmail);
+    buyers.add(buyerKey(item.order.customerEmail));
     buyersByProduct.set(item.productId, buyers);
 
     const current = stats.get(item.productId) ?? { ...EMPTY_PURCHASE_STATS };
@@ -158,6 +163,11 @@ export interface PaymentBucket {
 export interface PaymentBreakdown {
   /** Paid online. The money is already in. */
   online: PaymentBucket;
+  /**
+   * The part of `online` with no Razorpay payment behind it: orders from before
+   * online payments existed, which were all marked paid. Already inside `online`.
+   */
+  onlineUnrecorded: PaymentBucket;
   /** Cash on delivery that has been delivered, so the cash has changed hands. */
   codCollected: PaymentBucket;
   /** Cash on delivery placed but not yet delivered: cash still to collect. */
@@ -166,6 +176,11 @@ export interface PaymentBreakdown {
   cod: PaymentBucket;
   /** online + cod: every sold order. */
   overall: PaymentBucket;
+  /**
+   * People who bought anything. Not the per-product buyer counts added up, which
+   * would count someone who bought three perfumes three times.
+   */
+  buyers: number;
   /** Units per product by how they were paid for, for the sold-products list. */
   unitsByProduct: Map<string, { online: number; cod: number }>;
 }
@@ -201,14 +216,17 @@ export async function getPaymentBreakdown(): Promise<PaymentBreakdown> {
     select: {
       paymentMethod: true,
       paymentStatus: true,
+      razorpayOrderId: true,
       shipping: true,
       codFee: true,
       total: true,
+      customerEmail: true,
       items: { select: { productId: true, quantity: true, price: true } },
     },
   });
 
   const online = emptyBucket();
+  const onlineUnrecorded = emptyBucket();
   const codCollected = emptyBucket();
   const codToCollect = emptyBucket();
   const unitsByProduct = new Map<string, { online: number; cod: number }>();
@@ -222,6 +240,11 @@ export async function getPaymentBreakdown(): Promise<PaymentBreakdown> {
     bucket.codFees += order.codFee;
     bucket.total += order.total;
 
+    if (!isCod && order.razorpayOrderId === null) {
+      onlineUnrecorded.orders += 1;
+      onlineUnrecorded.total += order.total;
+    }
+
     for (const item of order.items) {
       bucket.units += item.quantity;
       bucket.products += item.price * item.quantity;
@@ -233,7 +256,8 @@ export async function getPaymentBreakdown(): Promise<PaymentBreakdown> {
   }
 
   const cod = sumBuckets(codCollected, codToCollect);
-  return { online, codCollected, codToCollect, cod, overall: sumBuckets(online, cod), unitsByProduct };
+  const buyers = new Set(orders.map((order) => buyerKey(order.customerEmail))).size;
+  return { online, onlineUnrecorded, codCollected, codToCollect, cod, overall: sumBuckets(online, cod), buyers, unitsByProduct };
 }
 
 export async function getPurchaseStatsForProduct(productId: string): Promise<ProductPurchaseStats> {
@@ -242,7 +266,7 @@ export async function getPurchaseStatsForProduct(productId: string): Promise<Pro
     select: { quantity: true, price: true, order: { select: { customerEmail: true } } },
   });
 
-  const buyers = new Set(items.map((item) => item.order.customerEmail));
+  const buyers = new Set(items.map((item) => buyerKey(item.order.customerEmail)));
   const totalUnitsSold = items.reduce((sum, item) => sum + item.quantity, 0);
   const totalRevenue = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
 

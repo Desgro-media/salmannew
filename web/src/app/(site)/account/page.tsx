@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db";
 import { safeHref } from "@/lib/shipment";
 import { PLACED_ORDER_FILTER } from "@/lib/payments";
 import { verifyCustomerSessionToken, CUSTOMER_SESSION_COOKIE_NAME } from "@/lib/customer-auth";
-import { formatPrice } from "@/lib/format";
+import { formatPrice, SHOP_TIME_ZONE } from "@/lib/format";
 import { LogoutLink } from "@/components/account/LogoutLink";
 import { OrderTimeline } from "@/components/orders/OrderTimeline";
 import { ORDER_STATUS_LABEL } from "@/lib/order-status";
@@ -64,6 +64,7 @@ export default async function AccountPage() {
                         day: "numeric",
                         month: "short",
                         year: "numeric",
+                        timeZone: SHOP_TIME_ZONE,
                       })}{" "}
                       · {ORDER_STATUS_LABEL[order.status]}
                     </p>

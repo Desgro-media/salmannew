@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
-import { formatPrice } from "@/lib/format";
+import { formatPrice, SHOP_TIME_ZONE } from "@/lib/format";
 import { PLACED_ORDER_FILTER } from "@/lib/payments";
 import { ORDER_STATUS_LABEL, OrderStatus } from "@/lib/order-status";
 import { PaymentMethod, PaymentStatus } from "@/lib/payment-status";
@@ -12,6 +12,7 @@ import { requireStaffPage } from "@/lib/staff-session";
 export const dynamic = "force-dynamic";
 
 const stampFormatter = new Intl.DateTimeFormat("en-IN", {
+  timeZone: SHOP_TIME_ZONE,
   day: "numeric",
   month: "short",
   year: "numeric",

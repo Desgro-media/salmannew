@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
-import { formatPrice } from "@/lib/format";
+import { formatPrice, SHOP_TIME_ZONE } from "@/lib/format";
 import { ORDER_STATUS_LABEL } from "@/lib/order-status";
 import { PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL } from "@/lib/payment-status";
 import { OrderStatusControl } from "@/components/admin/OrderStatusControl";
@@ -14,6 +14,7 @@ import { requireStaffPage } from "@/lib/staff-session";
 export const dynamic = "force-dynamic";
 
 const stampFormatter = new Intl.DateTimeFormat("en-IN", {
+  timeZone: SHOP_TIME_ZONE,
   day: "numeric",
   month: "short",
   year: "numeric",
@@ -66,6 +67,13 @@ export default async function AdminOrderDetailPage({
         </div>
         <p className="text-2xl font-black">{formatPrice(order.total)}</p>
       </div>
+
+      {(order.paymentStatus === "PENDING" || order.paymentStatus === "FAILED") && (
+        <p role="alert" className="mt-6 border border-red-700 px-4 py-3 text-sm text-red-700">
+          <strong>Not marked as paid, so don&rsquo;t ship this yet.</strong> If the customer says
+          they paid, use &ldquo;Check Razorpay for missed payments&rdquo; on the All orders page.
+        </p>
+      )}
 
       <div className="mt-8 border border-line bg-paper-2 px-6 py-6">
         <OrderStatusControl

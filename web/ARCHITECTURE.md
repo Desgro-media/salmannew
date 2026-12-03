@@ -429,6 +429,22 @@ A second way to pay, chosen at checkout. Online orders are real once Razorpay co
 
 ---
 
+### 9.11 Missed payments and time zone — `lib/reconcile.ts`, `lib/format.ts`
+
+An online order is marked paid only by the customer's browser (`/api/payments/verify`) or Razorpay's webhook. If both miss, the money is in Razorpay while the order stays `PENDING`/`FAILED` and is left out of the packing queue.
+
+- `/admin/orders` lists those under **Unpaid checkouts**, apart from the queue.
+- **Check Razorpay for missed payments** (`POST /api/admin/payments/reconcile`) reads the last `RECONCILE_DAYS` of payments and marks an order paid only for a captured, unrefunded INR payment of at least the order total. It calls `settleOrder()`, not `markOrderPaid()`: no owner email, PostBridge or Meta. Each recovery is written to the audit log as `RECOVER_PAYMENT`.
+- The database stores UTC and Vercel runs in UTC, so **every date formatter must pass `timeZone: SHOP_TIME_ZONE`**.
+
+---
+
+### 9.12 Order filters — `lib/order-filters.ts`
+
+`/admin/orders` filters by `?pay=`, `?stage=`, `?from=` and `?to=` (days in India). The tiles and stage chips there, and the sales figures on `/admin`, link to these addresses. `pay` with `stage=not-cancelled` selects the same orders as `SOLD_ORDER_FILTER`, so a clicked amount equals the total of the list it opens — change one, change the other. `pay=unrecorded` is online `PAID` orders with no `razorpayOrderId`: the ones from before payments existed, which the migration marked paid. They are still counted in the sales figures.
+
+---
+
 ## 10. Known gaps & stale docs
 
 - **`README.md`** and the header comment in **`lib/orders.ts`** both say checkout doesn't persist. **It does now** (§9.2) — those docs predate commit `8737e3d` and should be corrected/removed.
@@ -446,6 +462,7 @@ A second way to pay, chosen at checkout. Online orders are real once Razorpay co
 
 | Symptom | Start here |
 |---|---|
+| Customer paid but the order isn't in the admin | `/admin/orders` → **Check Razorpay for missed payments** (§9.11). If it keeps happening, check the webhook's delivery log in Razorpay |
 | Dev server won't load any product/shop/admin page | Is Postgres up? `docker compose up -d` in `web/`, check `DATABASE_URL` in `.env` |
 | "Invalid credentials" on admin login even with the right password | Check `SESSION_SECRET` is actually set — a missing secret used to masquerade as this exact error (fixed, but worth re-checking if it regresses); `lib/auth.ts`, `app/api/admin/login/route.ts` |
 | Admin pages redirect to `/admin/login` unexpectedly | Cookie `sp_admin_session` expired/missing/invalid — `src/proxy.ts`, `lib/auth.ts` `verifySessionToken` |
