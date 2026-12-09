@@ -2,7 +2,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "./db";
 import type { Product } from "./types";
 import { parseSetItems } from "./set-items";
-import { BAKHOOR_CATEGORY } from "./shop-filters";
+import { BAKHOOR_CATEGORY, productFromPrice } from "./shop-filters";
 
 // Archived sizes are withheld from every storefront read: a retired size still
 // has to exist for the orders that reference it, but must not be offered for
@@ -52,6 +52,8 @@ function toProduct(row: ProductRow): Product {
     isSet: row.isSet,
     setItems: row.isSet ? parseSetItems(row.setItems) : [],
     available: row.isActive,
+    versionGroup: row.versionGroup ?? undefined,
+    versionLabel: row.versionLabel ?? undefined,
   };
 }
 
@@ -98,6 +100,40 @@ export async function getProductBySlug(slug: string): Promise<Product | undefine
     include: productWithSizes.include,
   });
   return row ? toProduct(row) : undefined;
+}
+
+/** One button on the version picker: a product, and whether it's the page being viewed. */
+export interface ProductVersion {
+  slug: string;
+  label: string;
+  /** the cheapest option's price, or null if it has none to show */
+  from: number | null;
+  current: boolean;
+}
+
+// The other versions of a product (the 5-perfume combo's 3-perfume sibling), plus
+// the product itself so the picker can show where you are. Empty when there is
+// nothing to choose between. Siblings the shop doesn't list (archived, or switched
+// off) are left out, so a visitor is never offered a page that can't be bought from.
+// Cheapest first, which puts a smaller pack before a bigger one.
+export async function getProductVersions(current: Product): Promise<ProductVersion[]> {
+  if (!current.versionGroup) return [];
+
+  const rows = await prisma.product.findMany({
+    where: { ...LISTED, versionGroup: current.versionGroup, slug: { not: current.slug } },
+    include: productWithSizes.include,
+  });
+  const siblings = rows.map(toProduct).filter((p) => p.sizes.length > 0);
+  if (siblings.length === 0) return [];
+
+  return [current, ...siblings]
+    .map((p) => ({
+      slug: p.slug,
+      label: p.versionLabel || p.name,
+      from: p.sizes.length > 0 ? productFromPrice(p) : null,
+      current: p.slug === current.slug,
+    }))
+    .sort((a, b) => (a.from ?? Infinity) - (b.from ?? Infinity) || a.label.localeCompare(b.label));
 }
 
 // "You might also like". This used to be the first three products by creation

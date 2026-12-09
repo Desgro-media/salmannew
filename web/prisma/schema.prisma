@@ -141,11 +141,19 @@ model Product {
   // hold things that aren't catalogue products (oud chips, attar rollers).
   isSet         Boolean       @default(false)
   setItems      Json          @default("[]")
+  // Products that are versions of one thing (the 3-perfume and the 5-perfume
+  // combo) are separate products that share a versionGroup, and each one's page
+  // then offers the others. versionLabel is this product's name on that picker
+  // ("5 Perfumes"); without one the product name is used. See lib/product-versions.ts.
+  versionGroup  String?
+  versionLabel  String?
   sizes         ProductSize[]
   orderItems    OrderItem[]
   reviews       Review[]
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
+
+  @@index([versionGroup])
 }
 
 model Review {

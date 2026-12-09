@@ -11,6 +11,7 @@ import {
   newSizeId,
 } from "@/lib/product-codes";
 import { requireStaff } from "@/lib/staff-session";
+import { syncVersionGroup } from "@/lib/product-versions";
 
 export async function PATCH(
   request: Request,
@@ -32,7 +33,7 @@ export async function PATCH(
     return NextResponse.json({ error: "Product not found." }, { status: 404 });
   }
 
-  const { notes, sizes, ...product } = parsed.data;
+  const { notes, sizes, versionSlugs, ...product } = parsed.data;
 
   try {
     const updated = await prisma.$transaction(async (tx) => {
@@ -47,6 +48,15 @@ export async function PATCH(
           }),
         },
       });
+
+      if (versionSlugs) {
+        const { missing } = await syncVersionGroup(tx, id, versionSlugs);
+        if (missing.length > 0) {
+          throw new SaveConflict({
+            error: "A product you linked as another version no longer exists. Reload the page and try again.",
+          });
+        }
+      }
 
       if (sizes) {
         const keepIds = sizes.filter((s) => s.id).map((s) => s.id!);

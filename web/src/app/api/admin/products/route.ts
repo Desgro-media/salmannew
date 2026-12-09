@@ -5,6 +5,7 @@ import { EMPTY_PURCHASE_STATS, getPurchaseStatsByProduct } from "@/lib/purchase-
 import { revalidateStorefront } from "@/lib/revalidate";
 import { codeConflictBody, findCodeConflicts, isUniqueViolation, newSizeId } from "@/lib/product-codes";
 import { requireStaff } from "@/lib/staff-session";
+import { findMissingVersionSlugs, syncVersionGroup } from "@/lib/product-versions";
 
 export async function GET(request: Request) {
   const staff = await requireStaff(request, "admin");
@@ -37,11 +38,25 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
 
-  const { notes, sizes, ...product } = parsed.data;
+  const { notes, sizes, versionSlugs, ...product } = parsed.data;
 
   const existing = await prisma.product.findUnique({ where: { slug: product.slug } });
   if (existing) {
     return NextResponse.json({ error: "A product with this slug already exists." }, { status: 409 });
+  }
+
+  // Checked before anything is written, so a version that has gone is refused
+  // rather than leaving a new product behind with the link missing.
+  // (Not counting the product's own slug, which doesn't exist yet.)
+  const missingVersions = await findMissingVersionSlugs(
+    prisma,
+    (versionSlugs ?? []).filter((slug) => slug !== product.slug),
+  );
+  if (missingVersions.length > 0) {
+    return NextResponse.json(
+      { error: "A product you linked as another version no longer exists. Reload the page and try again." },
+      { status: 400 },
+    );
   }
 
   // A code can only ever belong to one size, archived ones included. The database
@@ -80,6 +95,10 @@ export async function POST(request: Request) {
       },
       include: { sizes: true },
     });
+
+    if (versionSlugs && versionSlugs.length > 0) {
+      await prisma.$transaction((tx) => syncVersionGroup(tx, created.id, versionSlugs));
+    }
 
     // A new product belongs on the shop grid and, if flagged, the homepage rows —
     // neither of which refreshed before, so a freshly created scent stayed
