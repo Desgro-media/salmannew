@@ -48,6 +48,17 @@ export const productInputSchema = z.object({
   isActive: z.boolean().optional(),
   isSet: z.boolean().optional(),
   setItems: setItemsSchema.optional(),
+  // This product's name on the picker that links it to its other versions, and
+  // the slugs of those versions. See lib/product-versions.ts.
+  versionLabel: z
+    .string()
+    .trim()
+    .max(40)
+    .nullable()
+    .optional()
+    // Blank clears it. Left out (an update that doesn't touch it) stays left out.
+    .transform((label) => (label === undefined ? undefined : label || null)),
+  versionSlugs: z.array(z.string().trim().min(1).max(120)).max(12).optional(),
   sizes: z.array(productSizeInputSchema).min(1),
 });
 

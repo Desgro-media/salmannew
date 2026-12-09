@@ -200,6 +200,10 @@ interface ProductFormValues {
   isNew: boolean;
   isSet: boolean;
   setItems: SetItemForm[];
+  /** this product's name on the picker linking it to its other versions */
+  versionLabel: string;
+  /** slugs of those other versions; "" is a row not yet chosen */
+  versionSlugs: string[];
   sizes: SizeForm[];
 }
 
@@ -269,6 +273,8 @@ const emptyValues: ProductFormValues = {
   isNew: false,
   isSet: false,
   setItems: [emptySetItem],
+  versionLabel: "",
+  versionSlugs: [],
   sizes: [emptySize],
 };
 
@@ -292,6 +298,9 @@ export interface ProductFormInitial {
   isSet: boolean;
   /** the stored JSON column, parsed in fromInitial */
   setItems: unknown;
+  versionLabel?: string | null;
+  /** the other products in this one's version group */
+  versionSlugs?: string[];
   sizes: {
     id: string;
     label: string;
@@ -333,6 +342,8 @@ function fromInitial(initial: ProductFormInitial): ProductFormValues {
       }));
       return items.length > 0 ? items : [emptySetItem];
     })(),
+    versionLabel: initial.versionLabel ?? "",
+    versionSlugs: initial.versionSlugs ?? [],
     sizes: initial.sizes.map((s) => ({
       id: s.id,
       label: s.label,
@@ -437,11 +448,14 @@ export function ProductForm({
   productId,
   initial,
   catalog = [],
+  versionCandidates = [],
 }: {
   productId?: string;
   initial?: ProductFormInitial;
   /** products a set's items can link to */
   catalog?: CatalogEntry[];
+  /** products this one can be linked to as another version of it */
+  versionCandidates?: CatalogEntry[];
 }) {
   const router = useRouter();
   const [values, setValues] = useState<ProductFormValues>(
@@ -753,6 +767,9 @@ export function ProductForm({
       isNew: values.isNew,
       isSet: values.isSet,
       setItems: values.isSet ? setItems : [],
+      // null (not left out) when blank, so clearing the box clears the saved name.
+      versionLabel: values.versionLabel.trim() || null,
+      versionSlugs: [...new Set(values.versionSlugs.filter(Boolean))],
       sizes: values.sizes.map((s, i) => ({
         id: s.id,
         // A set's options have no single volume. volumeMl still has to be a
@@ -1023,6 +1040,75 @@ export function ProductForm({
               {errors.images && <p className="mt-2 text-xs font-medium text-red-700">{errors.images}</p>}
             </div>
           </SectionCard>
+
+          <SectionCard
+            step="05"
+            title="Other Versions"
+            description="Optional. Link this product to its other versions, like the 3-perfume and the 5-perfume combo, each added as its own product."
+          >
+            <Field label="Name for this version">
+              <Input
+                value={values.versionLabel}
+                maxLength={40}
+                onChange={(e) => update("versionLabel", e.target.value)}
+                placeholder="5 Perfumes"
+              />
+              <p className="mt-1 text-xs text-ink-soft">
+                What the button for this product says. Leave it blank to use the product name.
+              </p>
+            </Field>
+            {values.versionSlugs.length > 0 && (
+              <div className="space-y-3">
+                {values.versionSlugs.map((slug, i) => (
+                  <div key={i} className="flex items-end gap-3">
+                    <Field label={`Version ${i + 1}`} className="flex-1">
+                      <select
+                        value={slug}
+                        onChange={(e) =>
+                          update(
+                            "versionSlugs",
+                            values.versionSlugs.map((s, idx) => (idx === i ? e.target.value : s)),
+                          )
+                        }
+                        className="mt-1.5 min-h-11 w-full border border-line bg-transparent px-3.5 py-2.5 text-base outline-none transition-colors focus:border-ink sm:text-sm"
+                      >
+                        <option value="">Choose a product…</option>
+                        {versionCandidates
+                          // A product can only be picked once.
+                          .filter((p) => p.slug === slug || !values.versionSlugs.includes(p.slug))
+                          .map((p) => (
+                            <option key={p.slug} value={p.slug}>
+                              {p.fullName}
+                            </option>
+                          ))}
+                      </select>
+                    </Field>
+                    <button
+                      type="button"
+                      onClick={() => update("versionSlugs", values.versionSlugs.filter((_, idx) => idx !== i))}
+                      className="inline-flex min-h-11 items-center text-xs font-semibold uppercase tracking-[0.08em] text-red-700 hover:underline"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            {versionCandidates.some((p) => !values.versionSlugs.includes(p.slug)) && (
+              <button
+                type="button"
+                onClick={() => update("versionSlugs", [...values.versionSlugs, ""])}
+                className="inline-flex min-h-11 items-center text-xs font-semibold uppercase tracking-[0.08em] hover:text-gold-ink md:min-h-0"
+              >
+                + Link another version
+              </button>
+            )}
+            <p className="text-xs text-ink-soft">
+              The link works both ways: once saved, this product shows up on the other one&apos;s page too.
+              Open that product to give it its own version name. Take a product off this list and it is
+              unlinked from all of them.
+            </p>
+          </SectionCard>
         </div>
 
         <div className="space-y-6">
@@ -1192,7 +1278,7 @@ export function ProductForm({
             title={values.isSet ? "Price & Discounts" : "Sizes, Prices & Discounts"}
             description={
               values.isSet
-                ? "Usually one option. Add more only if you sell the set in more than one version."
+                ? "Usually one option. Add more only for a choice within the same set, like a different box. A 3-perfume and a 5-perfume combo are better as separate products, linked under Other Versions."
                 : "At least one size is required. Pick ml or L for liquids, gm, kg or tola for solids and attars."
             }
             issues={sectionIssues("size")}

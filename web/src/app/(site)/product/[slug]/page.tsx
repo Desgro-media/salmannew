@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getProductBySlug, getRelatedProducts } from "@/lib/products";
+import { getProductBySlug, getProductVersions, getRelatedProducts } from "@/lib/products";
 import { ProductGallery } from "@/components/product/ProductGallery";
 import { AddToCartPanel } from "@/components/product/AddToCartPanel";
 import { TrustBadges } from "@/components/product/TrustBadges";
@@ -14,6 +14,7 @@ import { ViewContent } from "@/components/analytics/ViewContent";
 import { Reveal } from "@/components/motion/Reveal";
 import { productKind, productTypeLabel } from "@/lib/shop-filters";
 import { SetContents } from "@/components/product/SetContents";
+import { VersionPicker } from "@/components/product/VersionPicker";
 import { formatPrice } from "@/lib/format";
 import { getStoreSettings } from "@/lib/store-settings";
 import { getPolicy } from "@/lib/policies/store";
@@ -51,6 +52,7 @@ export default async function ProductPage({
   const returnsPolicy = await getPolicy("returns");
 
   const related = await getRelatedProducts(product, 4);
+  const versions = await getProductVersions(product);
 
   // The size the page opens on, and so the price a visitor sees first.
   const openingSize = product.sizes[0];
@@ -99,6 +101,8 @@ export default async function ProductPage({
               {product.name}
             </h1>
             <p className="mt-2 text-ink-soft">{product.tagline}</p>
+
+            {versions.length > 1 && <VersionPicker versions={versions} />}
 
             <div className="mt-8">
               <AddToCartPanel product={product} />

@@ -59,6 +59,10 @@ export interface Product {
   setItems?: SetItem[];
   /** false when the admin has switched the product off (e.g. out of stock) */
   available?: boolean;
+  /** products sharing this are versions of one another; see getProductVersions */
+  versionGroup?: string;
+  /** this product's name on the version picker, e.g. "5 Perfumes" */
+  versionLabel?: string;
 }
 
 export interface CartLine {
