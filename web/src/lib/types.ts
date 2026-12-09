@@ -28,6 +28,13 @@ export interface SetItem {
   size: string;
   /** set when the item is also sold on its own, so the page can link to it */
   productSlug?: string;
+  /**
+   * Which of the set's options this item is in, as 0-based positions in the
+   * option list (the same order the photos and prices are paired in). Left out,
+   * or empty, the item is in every option — which is all a set with one option,
+   * or with the same contents in each, ever needs.
+   */
+  options?: number[];
 }
 
 export interface Product {

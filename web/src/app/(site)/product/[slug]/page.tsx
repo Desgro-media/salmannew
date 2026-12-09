@@ -112,7 +112,11 @@ export default async function ProductPage({
             {(product.isSet || hasNotes) && (
               <div className="mt-8">
                 {product.isSet ? (
-                  <SetContents items={product.setItems ?? []} accent={product.accent} />
+                  <SetContents
+                    items={product.setItems ?? []}
+                    accent={product.accent}
+                    optionCount={product.sizes.length}
+                  />
                 ) : (
                   <NotesPyramid notes={product.notes} accent={product.accent} />
                 )}

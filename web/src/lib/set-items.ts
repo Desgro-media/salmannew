@@ -13,6 +13,7 @@ export const setItemSchema = z.object({
   name: z.string().trim().min(1),
   size: z.string().trim().min(1),
   productSlug: z.string().trim().min(1).optional(),
+  options: z.array(z.number().int().min(0)).optional(),
 });
 
 export const setItemsSchema = z.array(setItemSchema);
@@ -24,4 +25,15 @@ export function parseSetItems(value: unknown): SetItem[] {
     const parsed = setItemSchema.safeParse(item);
     return parsed.success ? [parsed.data] : [];
   });
+}
+
+/**
+ * The items in the box for one option of a set. An item with no `options` is in
+ * all of them; otherwise it is only in the options it names. Used by the product
+ * page so choosing "3 Perfumes" lists three perfumes, not the five of the bigger box.
+ */
+export function itemsForOption(items: SetItem[], optionIndex: number): SetItem[] {
+  return items.filter(
+    (item) => !item.options || item.options.length === 0 || item.options.includes(optionIndex),
+  );
 }
