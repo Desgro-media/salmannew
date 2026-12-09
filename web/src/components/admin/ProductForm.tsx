@@ -208,9 +208,29 @@ interface SetItemForm {
   size: string;
   /** "" when the item isn't a catalogue product */
   productSlug: string;
+  /**
+   * Which options (0-based positions in the options list) the item is in. Empty
+   * means every option, which is what a set with a single option always has.
+   */
+  options: number[];
 }
 
-const emptySetItem: SetItemForm = { name: "", size: "", productSlug: "" };
+const emptySetItem: SetItemForm = { name: "", size: "", productSlug: "", options: [] };
+
+/** Whether the item is in the given option (an item with no choice made is in all). */
+function itemInOption(item: SetItemForm, optionIndex: number): boolean {
+  return item.options.length === 0 || item.options.includes(optionIndex);
+}
+
+/**
+ * The options to store for an item: nothing at all unless the set has several
+ * options and the item is in some but not all of them.
+ */
+function savedOptions(options: number[], optionCount: number): number[] | undefined {
+  if (optionCount <= 1) return undefined;
+  const valid = [...new Set(options)].filter((o) => o >= 0 && o < optionCount).sort((a, b) => a - b);
+  return valid.length === 0 || valid.length === optionCount ? undefined : valid;
+}
 
 export interface CatalogEntry {
   slug: string;
@@ -309,6 +329,7 @@ function fromInitial(initial: ProductFormInitial): ProductFormValues {
         name: item.name,
         size: item.size,
         productSlug: item.productSlug ?? "",
+        options: item.options ?? [],
       }));
       return items.length > 0 ? items : [emptySetItem];
     })(),
@@ -480,6 +501,50 @@ export function ProductForm({
       ...v,
       setItems: v.setItems.map((item, i) => (i === index ? { ...item, ...patch } : item)),
     }));
+  }
+
+  // Ticking or unticking one option for an item. An item has to be in at least
+  // one option, so the last tick can't be removed; ticking every option is the
+  // same as no choice at all, which is how it's stored.
+  function toggleItemOption(index: number, optionIndex: number, checked: boolean) {
+    setValues((v) => {
+      const all = v.sizes.map((_, i) => i);
+      return {
+        ...v,
+        setItems: v.setItems.map((item, i) => {
+          if (i !== index) return item;
+          const current = item.options.length === 0 ? all : item.options;
+          const next = checked
+            ? [...new Set([...current, optionIndex])].sort((a, b) => a - b)
+            : current.filter((o) => o !== optionIndex);
+          if (next.length === 0) return item;
+          return { ...item, options: next.length === all.length ? [] : next };
+        }),
+      };
+    });
+  }
+
+  // Removing an option renumbers the ones after it, so each item's list of
+  // options has to follow, or it would quietly point at the wrong version of the
+  // set. An item that was only in the removed option has nowhere left to show,
+  // so it goes too (the form keeps one empty row so it's never left bare).
+  function removeOption(index: number) {
+    setValues((v) => {
+      const sizes = v.sizes.filter((_, i) => i !== index);
+      const kept = v.setItems.flatMap((item) => {
+        if (item.options.length === 0) return [item];
+        const options = item.options.filter((o) => o !== index).map((o) => (o > index ? o - 1 : o));
+        if (options.length === 0) return [];
+        // Now in every option that is left, which is the same as no choice at all,
+        // so a later added option takes it in like any other everywhere item.
+        return [{ ...item, options: options.length >= sizes.length ? [] : options }];
+      });
+      return {
+        ...v,
+        sizes,
+        setItems: kept.length > 0 ? kept : [emptySetItem],
+      };
+    });
   }
 
   // Picking a catalogue product fills in the name, since that's almost always
@@ -663,6 +728,7 @@ export function ProductForm({
         name: item.name.trim(),
         size: item.size.trim(),
         productSlug: item.productSlug || undefined,
+        options: savedOptions(item.options, values.sizes.length),
       }))
       .filter((item) => item.name || item.size);
 
@@ -992,6 +1058,8 @@ export function ProductForm({
                 <p className="mt-0.5 text-xs text-ink-soft">
                   One row per item in the box, in the order you want them shown. Link an item to a
                   product you already sell and the set&apos;s page will link to it.
+                  {values.sizes.length > 1 &&
+                    " With more than one option, tick which options each item is in; the page lists the items of the option the customer picks."}
                 </p>
                 <div className="mt-4 space-y-3">
                   {values.setItems.map((item, i) => (
@@ -1012,6 +1080,33 @@ export function ProductForm({
                           placeholder="50 ml"
                         />
                       </Field>
+                      {values.sizes.length > 1 && (
+                        <fieldset className="sm:col-span-2">
+                          <legend className="text-sm font-medium">Included in</legend>
+                          <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1">
+                            {values.sizes.map((size, optionIndex) => {
+                              const inOption = itemInOption(item, optionIndex);
+                              const onlyOne =
+                                inOption && values.sizes.filter((_, o) => itemInOption(item, o)).length === 1;
+                              return (
+                                <label
+                                  key={optionIndex}
+                                  className="flex min-h-11 cursor-pointer items-center gap-2 text-sm md:min-h-0"
+                                >
+                                  <input
+                                    type="checkbox"
+                                    className="h-5 w-5 shrink-0 accent-[var(--color-ink)]"
+                                    checked={inOption}
+                                    disabled={onlyOne}
+                                    onChange={(e) => toggleItemOption(i, optionIndex, e.target.checked)}
+                                  />
+                                  {size.label.trim() || `Option ${optionIndex + 1}`}
+                                </label>
+                              );
+                            })}
+                          </div>
+                        </fieldset>
+                      )}
                       <div className="flex items-end gap-3 sm:col-span-2">
                         <Field label="Links to (optional)" className="flex-1">
                           <select
@@ -1040,6 +1135,17 @@ export function ProductForm({
                     </div>
                   ))}
                 </div>
+                {values.sizes.length > 1 &&
+                  values.sizes.map((size, optionIndex) =>
+                    values.setItems.some(
+                      (item) => (item.name.trim() || item.size.trim()) && itemInOption(item, optionIndex),
+                    ) ? null : (
+                      <p key={optionIndex} className="mt-3 text-xs text-red-700">
+                        Nothing is ticked for {size.label.trim() || `Option ${optionIndex + 1}`}, so no list will
+                        show when a customer picks it.
+                      </p>
+                    ),
+                  )}
                 <button
                   type="button"
                   onClick={() => update("setItems", [...values.setItems, emptySetItem])}
@@ -1105,7 +1211,7 @@ export function ProductForm({
                       {values.sizes.length > 1 && (
                         <button
                           type="button"
-                          onClick={() => update("sizes", values.sizes.filter((_, idx) => idx !== i))}
+                          onClick={() => removeOption(i)}
                           className="inline-flex min-h-11 items-center text-xs font-semibold uppercase tracking-[0.08em] text-red-700 hover:underline md:min-h-0"
                         >
                           Remove

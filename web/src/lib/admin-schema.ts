@@ -62,11 +62,31 @@ function setHasItems(data: { isSet?: boolean; setItems?: unknown[] }): boolean {
   return data.isSet !== true || (data.setItems?.length ?? 0) > 0;
 }
 
-export const productCreateSchema = productInputSchema.refine(setHasItems, SET_NEEDS_ITEMS);
+const OPTION_OUT_OF_RANGE = {
+  message: "An item in the set is assigned to an option that does not exist.",
+  path: ["setItems"],
+};
+
+// An item's `options` are positions in the option list, so each has to point at
+// an option that is actually being saved. Only checkable when the request
+// carries both; an update that sends one without the other cannot be judged here.
+function optionsExist(data: {
+  setItems?: { options?: number[] }[];
+  sizes?: unknown[];
+}): boolean {
+  if (!data.setItems || !data.sizes) return true;
+  const count = data.sizes.length;
+  return data.setItems.every((item) => (item.options ?? []).every((option) => option < count));
+}
+
+export const productCreateSchema = productInputSchema
+  .refine(setHasItems, SET_NEEDS_ITEMS)
+  .refine(optionsExist, OPTION_OUT_OF_RANGE);
 
 export const productUpdateSchema = productInputSchema
   .partial()
   .extend({
     isArchived: z.boolean().optional(),
   })
-  .refine(setHasItems, SET_NEEDS_ITEMS);
+  .refine(setHasItems, SET_NEEDS_ITEMS)
+  .refine(optionsExist, OPTION_OUT_OF_RANGE);
