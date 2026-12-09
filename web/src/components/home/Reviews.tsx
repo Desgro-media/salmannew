@@ -17,7 +17,7 @@ export async function Reviews() {
   // banner, rather than the homepage just ending at the newsletter band.
   if (reviews.length === 0) {
     return (
-      <section className="border-t border-line py-16 sm:py-24 md:py-32">
+      <section className="defer-render [--defer-h:202px] md:[--defer-h:214px] border-t border-line py-16 sm:py-24 md:py-32">
         <div className="container-grid text-center">
           <Reveal>
             <p className="eyebrow text-ink-soft">Worn &amp; Reviewed</p>
@@ -38,7 +38,7 @@ export async function Reviews() {
   }
 
   return (
-    <section className="border-t border-line py-16 sm:py-24 md:py-32">
+    <section className="defer-render [--defer-h:202px] md:[--defer-h:214px] border-t border-line py-16 sm:py-24 md:py-32">
       <div className="container-grid flex flex-col gap-8 md:flex-row md:items-end md:justify-between">
         <Reveal>
           <p className="eyebrow text-ink-soft">Worn &amp; Reviewed</p>

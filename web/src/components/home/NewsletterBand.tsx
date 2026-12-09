@@ -12,7 +12,7 @@ export function NewsletterBand() {
   }
 
   return (
-    <section className="border-t border-line bg-paper-2">
+    <section className="defer-render [--defer-h:273px] md:[--defer-h:320px] border-t border-line bg-paper-2">
       <div className="container-grid grid grid-cols-1 items-center gap-8 py-14 sm:py-20 md:grid-cols-12 md:py-28">
         <Reveal className="md:col-span-6">
           <h2 className="text-3xl font-black tracking-tight md:text-5xl">

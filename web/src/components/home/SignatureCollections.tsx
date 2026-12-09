@@ -13,7 +13,7 @@ export async function SignatureCollections() {
   const products = await getProductsNewestFirst();
 
   return (
-    <section className="border-t border-line py-16 sm:py-24 md:py-32">
+    <section className="defer-render [--defer-h:446px] md:[--defer-h:579px] border-t border-line py-16 sm:py-24 md:py-32">
       <div className="container-grid">
         <Reveal>
           <p className="eyebrow text-ink-soft">The Full Range</p>

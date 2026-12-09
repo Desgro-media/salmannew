@@ -11,6 +11,7 @@ import { ButtonLink } from "@/components/ui/Button";
 import { cutoutSrc } from "@/lib/product-image";
 import { spotlightGlow } from "@/lib/product-well";
 import { productTypeLabel } from "@/lib/shop-filters";
+import { itemsForOption } from "@/lib/set-items";
 import { StrikePrice, isOnSale } from "@/components/product/StrikePrice";
 
 const ROTATE_MS = 5000;
@@ -31,10 +32,12 @@ export function FeatureSpotlightCarousel({ products }: { products: Product[] }) 
   const product = products[index % products.length];
   const { min } = priceRangeFor(product);
   const cheapest = product.sizes.find((s) => s.price === min);
+  // Which option that is, for a set whose contents differ from option to option.
+  const cheapestIndex = cheapest ? product.sizes.indexOf(cheapest) : 0;
   const onSale = product.sizes.some((s) => isOnSale(s.price, s.compareAtPrice));
 
   return (
-    <section className="border-t border-line bg-ink text-paper">
+    <section className="defer-render [--defer-h:1072px] md:[--defer-h:816px] border-t border-line bg-ink text-paper">
       <div className="container-grid grid grid-cols-1 items-center gap-10 py-16 sm:gap-12 sm:py-24 md:grid-cols-12 md:py-32">
         <div className="relative order-2 md:order-1 md:col-span-6">
           <div className="relative mx-auto aspect-[4/5] w-full max-w-md">
@@ -103,7 +106,10 @@ export function FeatureSpotlightCarousel({ products }: { products: Product[] }) 
                 <div className="mt-9 border-t border-paper/15 pt-6 text-xs uppercase tracking-[0.14em] text-paper/65">
                   <p>What&apos;s inside</p>
                   <p className="mt-2 normal-case tracking-normal text-paper/90">
-                    {(product.setItems ?? []).map((item) => `${item.name} (${item.size})`).join(" · ")}
+                    {/* The contents of the option whose price is quoted below. */}
+                    {itemsForOption(product.setItems ?? [], cheapestIndex)
+                      .map((item) => `${item.name} (${item.size})`)
+                      .join(" · ")}
                   </p>
                 </div>
               ) : (
