@@ -12,7 +12,7 @@ const REELS: Reel[] = [
 
 export function InstagramReels() {
   return (
-    <section className="container-grid py-16 sm:py-24 md:py-32">
+    <section className="defer-render [--defer-h:493px] md:[--defer-h:947px] container-grid py-16 sm:py-24 md:py-32">
       <div className="flex flex-col items-start justify-between gap-6 border-b border-line pb-8 sm:flex-row sm:items-end">
         <Reveal>
           <p className="eyebrow text-ink-soft">01 — On Instagram</p>

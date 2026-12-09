@@ -37,7 +37,7 @@ export function FeatureSpotlightCarousel({ products }: { products: Product[] }) 
   const onSale = product.sizes.some((s) => isOnSale(s.price, s.compareAtPrice));
 
   return (
-    <section className="border-t border-line bg-ink text-paper">
+    <section className="defer-render [--defer-h:1072px] md:[--defer-h:816px] border-t border-line bg-ink text-paper">
       <div className="container-grid grid grid-cols-1 items-center gap-10 py-16 sm:gap-12 sm:py-24 md:grid-cols-12 md:py-32">
         <div className="relative order-2 md:order-1 md:col-span-6">
           <div className="relative mx-auto aspect-[4/5] w-full max-w-md">

@@ -1,39 +1,70 @@
 "use client";
 
-import { motion, type Variants } from "framer-motion";
-import type { ReactNode } from "react";
+import { useCallback, type CSSProperties, type ReactNode } from "react";
 
-const variants: Variants = {
-  hidden: { opacity: 0, y: 28 },
-  visible: (delay: number = 0) => ({
-    opacity: 1,
-    y: 0,
-    transition: { duration: 0.8, delay, ease: [0.16, 1, 0.3, 1] },
-  }),
-};
+// One observer for every Reveal on the page. The homepage alone has dozens, and a
+// Framer Motion component for each — its own observer, its own animated values,
+// its own JavaScript animation on the main thread — was a real share of the
+// startup and scroll cost. Here a block is just an element with an attribute
+// switched on; the fade-up itself is a CSS transition (see [data-reveal] in
+// globals.css), which the browser runs off the main thread.
+//
+// The margin is the same as before: a block counts as in view once it is 10% of
+// the viewport inside the top or bottom edge, so it is not revealed while only a
+// sliver peeks in.
+let shared: IntersectionObserver | null = null;
+
+function observer(): IntersectionObserver {
+  if (!shared) {
+    shared = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          entry.target.setAttribute("data-revealed", "");
+          // Once only: a block that has appeared stays.
+          shared?.unobserve(entry.target);
+        }
+      },
+      { rootMargin: "-10% 0px -10% 0px" },
+    );
+  }
+  return shared;
+}
 
 export function Reveal({
   children,
   delay = 0,
   className,
-  as = "div",
+  as: Tag = "div",
 }: {
   children: ReactNode;
   delay?: number;
   className?: string;
   as?: "div" | "span" | "li";
 }) {
-  const MotionTag = motion[as];
+  // A stable callback ref, so a parent re-rendering does not tear the
+  // observation down and set it up again.
+  const attach = useCallback((el: HTMLElement | null) => {
+    if (!el) return;
+    if (typeof IntersectionObserver === "undefined") {
+      // Nothing to wait for with: show it.
+      el.setAttribute("data-revealed", "");
+      return;
+    }
+    if (el.hasAttribute("data-revealed")) return;
+    const io = observer();
+    io.observe(el);
+    return () => io.unobserve(el);
+  }, []);
+
   return (
-    <MotionTag
+    <Tag
+      ref={attach}
+      data-reveal=""
       className={className}
-      initial="hidden"
-      whileInView="visible"
-      viewport={{ once: true, margin: "-10% 0px -10% 0px" }}
-      custom={delay}
-      variants={variants}
+      style={delay ? ({ "--reveal-delay": `${delay}s` } as CSSProperties) : undefined}
     >
       {children}
-    </MotionTag>
+    </Tag>
   );
 }

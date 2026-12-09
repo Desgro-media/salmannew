@@ -64,14 +64,14 @@
   /* The same pop for the shop cards, where no strike is drawn first — so there
      is no cut to wait for and it starts almost at once. */
   --animate-price-pop: price-land 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.15s both;
-  /* The hero mark's idle drift: four cycles whose lengths never line up, so it
-     breathes rather than ticks. Each animates its own property so they can run
-     together on one element. Kept in CSS so the browser runs them off the main
-     thread; driven from JS they cost work on every frame for as long as the page
-     was open, which showed up as scroll lag. */
-  --animate-hero-drift:
+  /* The hero bottle's idle float: three cycles whose lengths never line up, so
+     it breathes rather than ticks. Each animates its own property so they can
+     run together on one element. Kept in CSS so the browser runs them off the
+     main thread; driven from JS they cost work on every frame for as long as the
+     page was open, which showed up as scroll lag. */
+  --animate-hero-float:
     hero-breathe 7s ease-in-out infinite, hero-bob 9s ease-in-out infinite,
-    hero-roll 13s ease-in-out infinite, hero-sway 17s ease-in-out infinite;
+    hero-roll 13s ease-in-out infinite;
 
   @keyframes hero-breathe {
     0%,
@@ -104,20 +104,6 @@
     }
     75% {
       rotate: -1.1deg;
-    }
-  }
-
-  @keyframes hero-sway {
-    0%,
-    50%,
-    100% {
-      transform: rotateY(0deg);
-    }
-    25% {
-      transform: rotateY(9deg);
-    }
-    75% {
-      transform: rotateY(-9deg);
     }
   }
 
@@ -164,6 +150,206 @@
       transform: scale(1.07) rotate(6deg);
     }
   }
+}
+
+/* ------------------------------------------------------------------------
+   Hero opening sequence.
+
+   Every piece of the hero's entrance is a CSS animation of opacity, translate,
+   scale or rotate and nothing else. Those are the properties the browser runs on
+   the compositor, off the main thread, so the sequence keeps its frame rate even
+   while the main thread is busy hydrating the rest of the page — which is exactly
+   when it plays. Driven from JavaScript (as it used to be) every frame of it had
+   to wait its turn behind that work, and stuttered on a phone.
+
+   Hero.tsx sets data-hero on the section: "wait" while the font and the bottle's
+   picture are on their way (everything sits in its hidden state below), "in" to
+   start the sequence, "done" once it has finished and the animations can be let
+   go. Each piece reads its own start time from --d.
+   ------------------------------------------------------------------------ */
+[data-hero] {
+  --hero-ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* The hidden states. These are also what the server draws, so the page never
+   flashes the hero before the sequence begins. */
+.hero-rise,
+.hero-bottle,
+.hero-fade,
+.hero-glow {
+  opacity: 0;
+}
+.hero-rise {
+  translate: 0 var(--rise, 112%);
+}
+.hero-bottle {
+  translate: 0 90px;
+  scale: 0.9;
+  rotate: -18deg;
+}
+.hero-fade {
+  translate: 0 16px;
+}
+
+[data-hero="in"] .hero-rise {
+  animation:
+    hero-rise var(--dur, 1.15s) var(--hero-ease) var(--d, 0s) both,
+    hero-show 0.6s var(--hero-ease) var(--d, 0s) both;
+}
+[data-hero="in"] .hero-bottle {
+  animation:
+    hero-bottle 1.6s var(--hero-ease) 0.55s both,
+    hero-show 0.8s var(--hero-ease) 0.55s both;
+}
+[data-hero="in"] .hero-fade {
+  animation:
+    hero-lift 0.8s var(--hero-ease) var(--d, 0s) both,
+    hero-show 0.8s var(--hero-ease) var(--d, 0s) both;
+}
+[data-hero="in"] .hero-glow {
+  animation: hero-show 2s ease-out 0.3s both;
+}
+
+/* Once the sequence has played the end state is simply the element's normal
+   state, so the finished animations are dropped rather than held. */
+[data-hero="done"] .hero-rise,
+[data-hero="done"] .hero-bottle,
+[data-hero="done"] .hero-fade {
+  opacity: 1;
+  translate: none;
+  scale: none;
+  rotate: none;
+  animation: none;
+}
+/* The glow is centred with Tailwind's -translate-x/y-1/2, which is the same
+   `translate` property the pieces above animate — so it only ever fades, and its
+   reset must leave translate alone. */
+[data-hero="done"] .hero-glow {
+  opacity: 1;
+  animation: none;
+}
+
+@keyframes hero-show {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes hero-rise {
+  from {
+    translate: 0 var(--rise, 112%);
+  }
+  to {
+    translate: 0 0;
+  }
+}
+@keyframes hero-lift {
+  from {
+    translate: 0 16px;
+  }
+  to {
+    translate: 0 0;
+  }
+}
+@keyframes hero-bottle {
+  from {
+    translate: 0 90px;
+    scale: 0.9;
+    rotate: -18deg;
+  }
+  to {
+    translate: 0 0;
+    scale: 1;
+    rotate: 0deg;
+  }
+}
+
+/* The glow behind the bottle slowly brightens and dims. */
+.hero-pulse {
+  animation: hero-pulse 5.5s ease-in-out infinite;
+}
+@keyframes hero-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* The hero's endless animations (the glow and the bottle's float) stop while the
+   hero is off screen. Hero.tsx sets data-hero-idle from an IntersectionObserver.
+   Without this they keep the browser producing a frame on every refresh for as
+   long as the page is open, scrolled to the bottom or not. */
+[data-hero-idle] .hero-pulse,
+[data-hero-idle] .animate-hero-float {
+  animation-play-state: paused;
+}
+
+/* Reduced motion: the hero is simply there, with no travel. (The rule at the end
+   of this file already shortens every animation; the delays would still hold the
+   hero back, so it is shown outright.) */
+@media (prefers-reduced-motion: reduce) {
+  .hero-rise,
+  .hero-bottle,
+  .hero-fade {
+    opacity: 1;
+    translate: none;
+    scale: none;
+    rotate: none;
+    animation: none !important;
+  }
+  .hero-glow {
+    opacity: 1;
+    animation: none !important;
+  }
+  .hero-pulse {
+    animation: none;
+  }
+}
+
+/* ------------------------------------------------------------------------
+   Scroll reveals (see components/motion/Reveal.tsx).
+
+   A block fades up a short way as it scrolls into view. This used to be a
+   Framer Motion component per block — dozens on the homepage, each running its
+   own JavaScript animation on the main thread. It is now two CSS transitions on
+   opacity and translate, run by the compositor, switched on by one shared
+   IntersectionObserver that sets data-revealed.
+   ------------------------------------------------------------------------ */
+[data-reveal] {
+  opacity: 0;
+  translate: 0 28px;
+}
+[data-reveal][data-revealed] {
+  opacity: 1;
+  translate: 0 0;
+  transition:
+    opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0s),
+    translate 0.8s cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0s);
+}
+@media (prefers-reduced-motion: reduce), (scripting: none) {
+  [data-reveal] {
+    opacity: 1;
+    translate: none;
+  }
+}
+
+/* Sections far below the fold are not laid out, styled or painted until they
+   are about to be scrolled to. The homepage is ~6,500px tall and the browser
+   otherwise does all of that work for every section up front, on the main
+   thread, in the same moment it is hydrating and playing the hero's opening —
+   the longest stretch of lag on a phone. contain-intrinsic-size holds a stand-in
+   height meanwhile ("auto" remembers the real one once it has been drawn) so the
+   scrollbar does not jump. The stand-in is the height of the content box, so a
+   section's own padding comes on top of it: each section sets --defer-h to its
+   real height minus that padding (one value for phones, one from md up). */
+.defer-render {
+  content-visibility: auto;
+  contain-intrinsic-size: auto var(--defer-h, 800px);
 }
 
 * {

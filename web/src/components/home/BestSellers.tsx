@@ -15,7 +15,7 @@ export async function BestSellers() {
   if (picks.length === 0) return null;
 
   return (
-    <section className="container-grid py-16 sm:py-24 md:py-32">
+    <section className="defer-render [--defer-h:403px] md:[--defer-h:536px] container-grid py-16 sm:py-24 md:py-32">
       <Reveal className="text-center">
         <p className="eyebrow text-ink-soft">Must-Try Picks</p>
         <h2 className="mt-3 text-3xl font-black tracking-tight sm:text-4xl md:text-6xl">
