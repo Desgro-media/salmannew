@@ -32,7 +32,7 @@ export async function BestSellers() {
       </Reveal>
 
       <div className="mt-10 sm:mt-14">
-        <HorizontalScroller className="sm:justify-center">
+        <HorizontalScroller centered>
           {picks.map((product, i) => {
             const cheapest = [...product.sizes].sort((a, b) => a.price - b.price)[0];
             return (
