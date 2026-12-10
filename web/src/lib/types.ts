@@ -54,6 +54,8 @@ export interface Product {
   bestseller?: boolean;
   signature?: boolean;
   isNew?: boolean;
+  /** pins the product to the front of every list: 1 is first; empty means none */
+  priority?: number | null;
   /** a gift set: several items sold together under one price */
   isSet?: boolean;
   setItems?: SetItem[];

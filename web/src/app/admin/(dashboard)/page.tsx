@@ -177,6 +177,11 @@ export default async function AdminProductsPage() {
                         <div>
                           <p className="font-semibold">{row.name}</p>
                           <p className="text-xs text-ink-soft">/{row.slug}</p>
+                          {row.priority != null && (
+                            <span className="mt-1 inline-block bg-ink px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.06em] text-paper">
+                              Priority {row.priority}
+                            </span>
+                          )}
                         </div>
                       </div>
                     </td>
@@ -261,6 +266,11 @@ export default async function AdminProductsPage() {
                     <div className="min-w-0 flex-1">
                       <p className="font-semibold leading-tight">{row.name}</p>
                       <p className="mt-0.5 truncate text-xs text-ink-soft">/{row.slug}</p>
+                      {row.priority != null && (
+                        <span className="mt-1 inline-block bg-ink px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.06em] text-paper">
+                          Priority {row.priority}
+                        </span>
+                      )}
                       <span
                         className={clsx(
                           "mt-2 inline-block px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.06em]",

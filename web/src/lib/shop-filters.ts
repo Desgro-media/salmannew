@@ -8,6 +8,9 @@
 // "Bakhoor" is not a scent family either but a different kind of product, so it
 // closes the list; the admin form chooses it through its "What are you adding?"
 // control and leaves it out of the scent-family dropdown (see productKind below).
+// "BodyLotion" is the same kind of entry: a different product, not a scent family.
+// "Inspired" is a second line (like Privé) rather than a scent family: perfumes made
+// to echo another fragrance, shown under their own tab.
 export const PRODUCT_CATEGORIES = [
   "Prive",
   "Oriental",
@@ -15,12 +18,33 @@ export const PRODUCT_CATEGORIES = [
   "Fresh",
   "Woody",
   "Musk",
+  "Inspired",
   "Bakhoor",
+  "BodyLotion",
 ] as const;
 
 export type ProductCategory = (typeof PRODUCT_CATEGORIES)[number];
 
 export const BAKHOOR_CATEGORY = "Bakhoor" as const satisfies ProductCategory;
+export const LOTION_CATEGORY = "BodyLotion" as const satisfies ProductCategory;
+export const INSPIRED_CATEGORY = "Inspired" as const satisfies ProductCategory;
+
+/**
+ * Categories the admin form picks through "What are you adding?" rather than its
+ * scent-family dropdown, because each is a kind of product (or a line) and not a
+ * scent family.
+ */
+export const KIND_CATEGORIES: readonly ProductCategory[] = [
+  INSPIRED_CATEGORY,
+  BAKHOOR_CATEGORY,
+  LOTION_CATEGORY,
+];
+
+/**
+ * The ones that are not perfumes at all. A perfume's page ranks them last in
+ * "You might also like"; Inspired is left out because it is a perfume.
+ */
+export const NON_PERFUME_CATEGORIES: readonly ProductCategory[] = [BAKHOOR_CATEGORY, LOTION_CATEGORY];
 
 // Stored unaccented because these are also Prisma enum members, whose names
 // have to be plain identifiers — and it keeps ?filter=Prive out of percent
@@ -28,6 +52,7 @@ export const BAKHOOR_CATEGORY = "Bakhoor" as const satisfies ProductCategory;
 // here, at the point of display, and nowhere else.
 const CATEGORY_LABELS: Partial<Record<ProductCategory, string>> = {
   Prive: "Privé",
+  BodyLotion: "Body Lotion",
 };
 
 export function categoryLabel(category: string): string {
@@ -35,14 +60,18 @@ export function categoryLabel(category: string): string {
 }
 
 // What kind of thing a product is. A gift set is a flag of its own (it mixes
-// products, so no single category fits it); bakhoor is a category value; anything
-// else is a perfume, whatever scent family or line it sits in. One function, so
-// the shop's tabs, the order of the grid and the admin form cannot disagree.
-export type ProductKind = "set" | "perfume" | "bakhoor";
+// products, so no single category fits it); inspired, bakhoor and body lotion are
+// category values; anything else is one of the house's own perfumes, whatever
+// scent family or line it sits in. One function, so the shop's tabs, the order of
+// the grid and the admin form cannot disagree.
+export type ProductKind = "set" | "perfume" | "inspired" | "bakhoor" | "lotion";
 
 export function productKind(product: { category: string; isSet?: boolean }): ProductKind {
   if (product.isSet) return "set";
-  return product.category === BAKHOOR_CATEGORY ? "bakhoor" : "perfume";
+  if (product.category === INSPIRED_CATEGORY) return "inspired";
+  if (product.category === BAKHOOR_CATEGORY) return "bakhoor";
+  if (product.category === LOTION_CATEGORY) return "lotion";
+  return "perfume";
 }
 
 // The shop's tabs are the kinds of thing it sells, in the order a visitor is most
@@ -50,7 +79,7 @@ export function productKind(product: { category: string; isSet?: boolean }): Pro
 // are perfumes and now share the Perfumes tab, and the line is still visible as the
 // badge on every card. The scent families stay in PRODUCT_CATEGORIES, where the
 // admin form and that badge use them.
-export const SHOP_FILTERS = ["All", "Sets", "Perfumes", "Bakhoor"] as const;
+export const SHOP_FILTERS = ["All", "Sets", "Perfumes", "Inspired", "Bakhoor", "Lotions"] as const;
 
 export type ShopFilter = (typeof SHOP_FILTERS)[number];
 
@@ -58,7 +87,9 @@ const FILTER_LABELS: Record<ShopFilter, string> = {
   All: "All",
   Sets: "Gift Sets",
   Perfumes: "Perfumes",
+  Inspired: "Inspired",
   Bakhoor: "Bakhoor",
+  Lotions: "Body Lotions",
 };
 
 export function shopFilterLabel(filter: ShopFilter): string {
@@ -83,7 +114,9 @@ export function parseShopFilter(value: string | undefined): ShopFilter | undefin
 const FILTER_KIND: Record<Exclude<ShopFilter, "All">, ProductKind> = {
   Sets: "set",
   Perfumes: "perfume",
+  Inspired: "inspired",
   Bakhoor: "bakhoor",
+  Lotions: "lotion",
 };
 
 export function matchesShopFilter(
@@ -93,10 +126,11 @@ export function matchesShopFilter(
   return filter === "All" || productKind(product) === FILTER_KIND[filter];
 }
 
-// The order the kinds appear in under All: gift sets, then perfumes, then bakhoor.
+// The order the kinds appear in under All: gift sets, then perfumes, then the
+// inspired range (also perfumes, so beside them), then bakhoor, then body lotions.
 // Used to group the grid; within a kind the catalogue's own order (newest first)
 // is left exactly as it was.
-const KIND_ORDER: Record<ProductKind, number> = { set: 0, perfume: 1, bakhoor: 2 };
+const KIND_ORDER: Record<ProductKind, number> = { set: 0, perfume: 1, inspired: 2, bakhoor: 3, lotion: 4 };
 
 export function shopGroupRank(product: { category: string; isSet?: boolean }): number {
   return KIND_ORDER[productKind(product)];
@@ -105,6 +139,25 @@ export function shopGroupRank(product: { category: string; isSet?: boolean }): n
 /** The label a product's category shows as on cards and its page. */
 export function productTypeLabel(product: { category: string; isSet?: boolean }): string {
   return product.isSet ? "Gift Set" : categoryLabel(product.category);
+}
+
+// Priority: a number the shop owner gives a product to keep it at the front of every
+// list it is in, whatever is added after it. 1 is the very front; no priority means
+// "no say", so such a product sits behind every one that has a number. Equal numbers
+// compare equal, so a stable sort leaves them in the order they already had (newest
+// first). It decides order only, never which products a list contains.
+export function comparePriority(
+  a: { priority?: number | null },
+  b: { priority?: number | null },
+): number {
+  const pa = a.priority ?? Number.POSITIVE_INFINITY;
+  const pb = b.priority ?? Number.POSITIVE_INFINITY;
+  return pa === pb ? 0 : pa < pb ? -1 : 1;
+}
+
+/** A copy of the list with prioritised products first; otherwise the order is untouched. */
+export function priorityFirst<T extends { priority?: number | null }>(items: readonly T[]): T[] {
+  return [...items].sort(comparePriority);
 }
 
 // The second axis, crossed with the line chips above. Kept as short tokens

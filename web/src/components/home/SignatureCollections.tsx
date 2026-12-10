@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { getProductsNewestFirst } from "@/lib/products";
+import { priorityFirst } from "@/lib/shop-filters";
 import { formatPrice } from "@/lib/format";
 import { Reveal } from "@/components/motion/Reveal";
 import { ButtonLink } from "@/components/ui/Button";
@@ -10,7 +11,8 @@ import { wellSurface } from "@/lib/product-well";
 import { StrikePrice, isOnSale } from "@/components/product/StrikePrice";
 
 export async function SignatureCollections() {
-  const products = await getProductsNewestFirst();
+  // Prioritised products lead the row; the rest stay newest first.
+  const products = priorityFirst(await getProductsNewestFirst());
 
   return (
     <section className="defer-render [--defer-h:446px] md:[--defer-h:579px] border-t border-line py-16 sm:py-24 md:py-32">

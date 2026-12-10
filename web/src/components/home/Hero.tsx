@@ -396,15 +396,30 @@ export function Hero({ slides }: { slides: HeroSlide[] }) {
                 <span className="sm:hidden">{slide.tagline}</span>
                 <span className="hidden sm:inline">{slide.description}</span>
               </p>
-              <Link
-                href={`/product/${slide.slug}`}
-                className="group mt-4 inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-ink hover:text-gold-ink"
-              >
-                Shop Now
-                <span className="transition-transform duration-300 group-hover:translate-x-1">
-                  →
-                </span>
-              </Link>
+              <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
+                <Link
+                  href={`/product/${slide.slug}`}
+                  className="group inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-ink hover:text-gold-ink"
+                >
+                  Shop Now
+                  <span className="transition-transform duration-300 group-hover:translate-x-1">
+                    →
+                  </span>
+                </Link>
+                {/* The way into the Inspired range from the front page. Always
+                    there, whichever perfume is showing; shorter on a phone, where
+                    the column is narrow. */}
+                <Link
+                  href="/shop?filter=Inspired"
+                  className="group inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-ink/65 hover:text-gold-ink"
+                >
+                  <span className="sm:hidden">Inspired</span>
+                  <span className="hidden sm:inline">Shop Inspired</span>
+                  <span className="transition-transform duration-300 group-hover:translate-x-1">
+                    →
+                  </span>
+                </Link>
+              </div>
             </div>
           )}
         </div>

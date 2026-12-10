@@ -21,12 +21,16 @@ import { SearchPanel } from "./SearchPanel";
 // The few a visitor reaches for most, along the left of the bar. The rest — and
 // Contact, Signature Collections, the account and the saved list — are in the
 // menu, which MenuPanel owns.
-const NAV_LINKS = [
+const NAV_LINKS: { href: string; label: string; wideOnly?: boolean }[] = [
   { href: "/", label: "Home" },
   { href: "/shop", label: "Shop" },
   // Opens the shop with the type filter already applied — see the ?type= values
   // in lib/shop-filters.
   { href: "/shop?type=BestSellers", label: "Best Sellers" },
+  // Opens the shop on its Inspired tab — see ?filter= in lib/shop-filters. Wide
+  // screens only: a fifth link does not fit beside the centred logo below about
+  // 1200px (it would crowd the logo off-centre), and the menu has it everywhere.
+  { href: "/shop?filter=Inspired", label: "Inspired", wideOnly: true },
   { href: "/about", label: "About" },
 ];
 
@@ -120,7 +124,9 @@ export function Header() {
                 // shop's All chip.
                 key={link.label}
                 href={link.href}
-                className="relative py-1 transition-colors after:absolute after:-bottom-0.5 after:left-0 after:h-px after:w-0 after:bg-ink after:transition-all hover:text-gold-ink hover:after:w-full"
+                className={`relative py-1 transition-colors after:absolute after:-bottom-0.5 after:left-0 after:h-px after:w-0 after:bg-ink after:transition-all hover:text-gold-ink hover:after:w-full${
+                  link.wideOnly ? " hidden xl:inline" : ""
+                }`}
               >
                 {link.label}
               </Link>

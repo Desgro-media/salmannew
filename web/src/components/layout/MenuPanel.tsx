@@ -8,12 +8,14 @@ import { useLenis } from "lenis/react";
 // Every page of the shop, in one list. The header's own row carries only the
 // handful a visitor reaches for most; this is the whole map, so nothing is a
 // hunt. Both Best Sellers and Signature Collections open the shop with the type
-// filter already applied — see the ?type= values in lib/shop-filters.
+// filter already applied — see the ?type= values in lib/shop-filters. Inspired
+// opens it on that tab, through ?filter=.
 const MENU_LINKS = [
   { href: "/", label: "Home" },
   { href: "/shop", label: "Shop" },
   { href: "/shop?type=BestSellers", label: "Best Sellers" },
   { href: "/shop?type=Signature", label: "Signature Collections" },
+  { href: "/shop?filter=Inspired", label: "Inspired" },
   { href: "/about", label: "About" },
   { href: "/contact", label: "Contact" },
 ];
