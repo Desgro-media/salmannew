@@ -1,5 +1,5 @@
 import type { Product } from "./types";
-import { categoryLabel, productKind } from "./shop-filters";
+import { categoryLabel, comparePriority, productKind } from "./shop-filters";
 
 // The homepage hero shows one of the single perfumes, a different one each time
 // the page is loaded. Each needs a background-removed bottle shot cropped to the
@@ -45,19 +45,25 @@ export interface HeroSlide {
 /**
  * The slides, in the order successive page loads show them.
  *
- * Only single perfumes: gift sets and bakhoor are other kinds of product and
- * are left out by productKind, the same rule the shop's tabs use, so it follows
- * whatever the admin sets rather than a list kept here. Best sellers go first —
+ * Only perfumes, the house's own and the inspired range: gift sets, bakhoor and
+ * body lotion are other kinds of product and are left out by productKind, the
+ * same rule the shop's tabs use, so it follows whatever the admin sets rather
+ * than a list kept here. Products the owner has given a priority go first, in
+ * that order; then best sellers —
  * they are the ones the shop owner flags as the face of the range, and the
  * first slide is the one a first-time visitor sees — then the rest in
  * catalogue order.
  */
 export function getHeroSlides(products: Product[]): HeroSlide[] {
   const slides = products
-    .filter((product) => productKind(product) === "perfume" && product.slug in HERO_BOTTLES)
+    .filter((product) => {
+      const kind = productKind(product);
+      return (kind === "perfume" || kind === "inspired") && product.slug in HERO_BOTTLES;
+    })
     .map((product, order) => ({ product, order }))
     .sort(
       (a, b) =>
+        comparePriority(a.product, b.product) ||
         Number(b.product.bestseller === true) - Number(a.product.bestseller === true) ||
         a.order - b.order,
     );

@@ -2,7 +2,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "./db";
 import type { Product } from "./types";
 import { parseSetItems } from "./set-items";
-import { BAKHOOR_CATEGORY, productFromPrice } from "./shop-filters";
+import { INSPIRED_CATEGORY, NON_PERFUME_CATEGORIES, priorityFirst, productFromPrice } from "./shop-filters";
 
 // Archived sizes are withheld from every storefront read: a retired size still
 // has to exist for the orders that reference it, but must not be offered for
@@ -49,6 +49,7 @@ function toProduct(row: ProductRow): Product {
     bestseller: row.bestseller,
     signature: row.signature,
     isNew: row.isNew,
+    priority: row.priority,
     isSet: row.isSet,
     setItems: row.isSet ? parseSetItems(row.setItems) : [],
     available: row.isActive,
@@ -84,6 +85,10 @@ export async function getProductsNewestFirst(): Promise<Product[]> {
 // the homepage row and the shop's New Arrivals filter, so the two always agree.
 export const NEW_ARRIVALS_COUNT = 8;
 
+// Which products count as new is decided by when they were added, and nothing
+// else: the latest NEW_ARRIVALS_COUNT. Priority only reorders those, so a product
+// the owner has put first stays at the front of the row as newer ones arrive
+// behind it, without a pinned old product being passed off as a new arrival.
 export async function getNewArrivals(): Promise<Product[]> {
   const rows = await prisma.product.findMany({
     where: LISTED,
@@ -91,7 +96,7 @@ export async function getNewArrivals(): Promise<Product[]> {
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: NEW_ARRIVALS_COUNT,
   });
-  return rows.map(toProduct);
+  return priorityFirst(rows.map(toProduct));
 }
 
 export async function getProductBySlug(slug: string): Promise<Product | undefined> {
@@ -141,9 +146,11 @@ export async function getProductVersions(current: Product): Promise<ProductVersi
 // product:
 //   1. the same scent family (a Musk suggests other Musks);
 //   2. the same line (me. or Privé);
-//   3. everything else, with gift sets — and, on a perfume's page, bakhoor — last.
+//   3. everything else, with gift sets — and, on a perfume's page, bakhoor and
+//      body lotion — last.
 // A gift set page is the other way round: other sets first, then scents.
-// A bakhoor page suggests other bakhoor first (the same "family").
+// A bakhoor, body lotion or inspired page suggests others of its own kind first
+// (the same "family"), then perfumes, then the other non-perfume kind.
 //
 // Within a rank, candidates are taken in catalogue order starting just after the
 // product being viewed and wrapping round. That keeps the choice stable (the
@@ -159,14 +166,19 @@ export async function getRelatedProducts(
     all.findIndex((p) => p.slug === current.slug),
   );
   const isPrive = (p: Pick<Product, "category">) => p.category === "Prive";
-  const isBakhoor = (p: Pick<Product, "category">) => p.category === BAKHOOR_CATEGORY;
+  const isNonPerfume = (p: Pick<Product, "category">) => NON_PERFUME_CATEGORIES.includes(p.category);
+  const isInspired = (p: Pick<Product, "category">) => p.category === INSPIRED_CATEGORY;
 
   const rank = (p: Product): number => {
     if (current.isSet) return p.isSet ? 0 : 1;
     if (p.isSet) return 3;
     if (p.category === current.category) return 0;
-    // A perfume's page should suggest perfumes before incense.
-    if (isBakhoor(p) && !isBakhoor(current)) return 3;
+    // A perfume's page should suggest perfumes before incense or lotion, and a
+    // bakhoor page perfumes before lotion. (Same-category was handled above.)
+    if (isNonPerfume(p)) return 3;
+    // The inspired range is a line of its own: it suggests itself first (same
+    // category, above), and sits with the other lines from the house's own perfumes.
+    if (isInspired(p) !== isInspired(current)) return 2;
     return isPrive(p) === isPrive(current) ? 1 : 2;
   };
 
