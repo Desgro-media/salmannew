@@ -8,9 +8,9 @@ import { cutoutSrc } from "@/lib/product-image";
 import { wellSurface } from "@/lib/product-well";
 import { StrikePrice } from "@/components/product/StrikePrice";
 
-// The latest additions to the range, newest first. Driven purely by when a
-// product was created, so adding a scent in the admin puts it at the front
-// here with no extra flag to remember.
+// The latest additions to the range, newest first, behind any products the owner
+// has given a priority. Adding a scent in the admin puts it here with no extra
+// flag to remember; a prioritised product stays at the front however old it is.
 export async function NewArrivals() {
   const products = await getNewArrivals();
 
