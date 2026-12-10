@@ -4,8 +4,9 @@ import { isOnSale } from "@/components/product/StrikePrice";
 import { FeatureSpotlightCarousel } from "@/components/home/FeatureSpotlightCarousel";
 
 // The spotlight's order, first to last:
-//   1. new arrivals — the latest NEW_ARRIVALS_COUNT scents, the same ones the
-//      homepage New Arrivals row and the shop's New Arrivals filter show;
+//   0. prioritised products, whatever else they are;
+//   1. new arrivals — the latest NEW_ARRIVALS_COUNT scents (the New Arrivals row
+//      and the shop's New Arrivals filter also add prioritised products);
 //   2. everything else that is on sale;
 //   3. the rest, newest first.
 // It reads the live catalogue, and admin saves call revalidateStorefront(), so

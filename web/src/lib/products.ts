@@ -2,7 +2,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "./db";
 import type { Product } from "./types";
 import { parseSetItems } from "./set-items";
-import { INSPIRED_CATEGORY, NON_PERFUME_CATEGORIES, priorityFirst, productFromPrice } from "./shop-filters";
+import { INSPIRED_CATEGORY, NON_PERFUME_CATEGORIES, productFromPrice } from "./shop-filters";
 
 // Archived sizes are withheld from every storefront read: a retired size still
 // has to exist for the orders that reference it, but must not be offered for
@@ -85,18 +85,32 @@ export async function getProductsNewestFirst(): Promise<Product[]> {
 // the homepage row and the shop's New Arrivals filter, so the two always agree.
 export const NEW_ARRIVALS_COUNT = 8;
 
-// Which products count as new is decided by when they were added, and nothing
-// else: the latest NEW_ARRIVALS_COUNT. Priority only reorders those, so a product
-// the owner has put first stays at the front of the row as newer ones arrive
-// behind it, without a pinned old product being passed off as a new arrival.
+// New arrivals are the latest NEW_ARRIVALS_COUNT scents by when they were added,
+// with the owner's prioritised products placed in front of them. A prioritised
+// product is always in the row, however old it is, and takes the first slots
+// (1 before 2 before 3, equal numbers newest first); the rest of the row is the
+// newest of everything else. The total stays NEW_ARRIVALS_COUNT, so the row and
+// the shop's New Arrivals filter, which both read this, always agree.
 export async function getNewArrivals(): Promise<Product[]> {
-  const rows = await prisma.product.findMany({
-    where: LISTED,
-    include: productWithSizes.include,
-    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    take: NEW_ARRIVALS_COUNT,
-  });
-  return priorityFirst(rows.map(toProduct));
+  const [pinnedRows, latestRows] = await Promise.all([
+    prisma.product.findMany({
+      where: { ...LISTED, priority: { not: null } },
+      include: productWithSizes.include,
+      orderBy: [{ priority: "asc" }, { createdAt: "desc" }, { id: "desc" }],
+      take: NEW_ARRIVALS_COUNT,
+    }),
+    prisma.product.findMany({
+      where: LISTED,
+      include: productWithSizes.include,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: NEW_ARRIVALS_COUNT,
+    }),
+  ]);
+
+  const pinnedIds = new Set(pinnedRows.map((row) => row.id));
+  return [...pinnedRows, ...latestRows.filter((row) => !pinnedIds.has(row.id))]
+    .slice(0, NEW_ARRIVALS_COUNT)
+    .map(toProduct);
 }
 
 export async function getProductBySlug(slug: string): Promise<Product | undefined> {
