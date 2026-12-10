@@ -3,13 +3,29 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { clsx } from "clsx";
 
+// Spreading cards across the row with justify-center / -end / -around / -evenly
+// looks right until there are more cards than fit. A flex row that overflows then
+// pushes the extra off BOTH ends, and the start of a scroller can't be scrolled to,
+// so the first card is cut off for good (and the ← button never appears, because
+// the row is already "at the left"). Pass `centered` instead: it centres the cards
+// only while they all fit.
+const UNSAFE_JUSTIFY = /(^|[\s:])justify-(center|end|around|evenly)\b/;
+
 export function HorizontalScroller({
   children,
   className,
+  centered = false,
 }: {
   children: ReactNode;
   className?: string;
+  /** centre the cards on wider screens while they all fit; a row that overflows starts at the left */
+  centered?: boolean;
 }) {
+  if (process.env.NODE_ENV !== "production" && className && UNSAFE_JUSTIFY.test(className)) {
+    console.error(
+      `HorizontalScroller: "${className}" would cut off the first card once the row overflows. Use the \`centered\` prop instead.`,
+    );
+  }
   const ref = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
@@ -43,6 +59,10 @@ export function HorizontalScroller({
         onScroll={updateScrollState}
         className={clsx(
           "no-scrollbar flex gap-5 overflow-x-auto overflow-y-hidden pb-4",
+          // Auto margins on the first and last card share out the spare room when
+          // there is some, and are zero when there isn't (a flex item's auto margin
+          // never goes negative), so an overflowing row just starts at the left.
+          centered && "sm:[&>:first-child]:ml-auto sm:[&>:last-child]:mr-auto",
           className,
         )}
       >
