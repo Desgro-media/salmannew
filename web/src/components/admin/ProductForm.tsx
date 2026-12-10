@@ -8,6 +8,9 @@ import { Field, Input, Textarea } from "@/components/ui/Input";
 import { formatPrice } from "@/lib/format";
 import {
   BAKHOOR_CATEGORY,
+  INSPIRED_CATEGORY,
+  KIND_CATEGORIES,
+  LOTION_CATEGORY,
   PRODUCT_CATEGORIES,
   categoryLabel,
   productKind,
@@ -198,6 +201,8 @@ interface ProductFormValues {
   bestseller: boolean;
   signature: boolean;
   isNew: boolean;
+  /** "" = no priority; otherwise 1–999, where 1 is the very front */
+  priority: string;
   isSet: boolean;
   setItems: SetItemForm[];
   sizes: SizeForm[];
@@ -267,6 +272,7 @@ const emptyValues: ProductFormValues = {
   bestseller: false,
   signature: false,
   isNew: false,
+  priority: "",
   isSet: false,
   setItems: [emptySetItem],
   sizes: [emptySize],
@@ -289,6 +295,8 @@ export interface ProductFormInitial {
   bestseller: boolean;
   signature: boolean;
   isNew: boolean;
+  /** null / absent = no priority */
+  priority?: number | null;
   isSet: boolean;
   /** the stored JSON column, parsed in fromInitial */
   setItems: unknown;
@@ -323,6 +331,7 @@ function fromInitial(initial: ProductFormInitial): ProductFormValues {
     bestseller: initial.bestseller,
     signature: initial.signature,
     isNew: initial.isNew,
+    priority: initial.priority != null ? String(initial.priority) : "",
     isSet: initial.isSet,
     setItems: (() => {
       const items = parseSetItems(initial.setItems).map((item) => ({
@@ -385,6 +394,11 @@ function validate(values: ProductFormValues): FormErrors {
   // the name is empty or has no letters or digits to build an address from.
   if (!values.slug.trim()) e.slug = required;
   if (!values.fullName.trim()) e.fullName = required;
+  // Optional. A typo should not quietly become a priority the shop then obeys.
+  const priority = values.priority.trim();
+  if (priority && !(Number.isInteger(Number(priority)) && Number(priority) >= 1 && Number(priority) <= 999)) {
+    e.priority = "Whole number from 1 to 999";
+  }
   if (values.images.length === 0) e.images = "Add at least one product photo.";
 
   if (values.isSet) {
@@ -475,17 +489,28 @@ export function ProductForm({
     setValues((v) => ({ ...v, [key]: value }));
   }
 
-  // What is being added: a perfume, a gift set, or bakhoor. Bakhoor is stored as a
-  // category, so choosing it sets that; choosing anything else takes it back to an
-  // ordinary scent family (the form's default), rather than leaving a gift set or
-  // a perfume carrying a "Bakhoor" category nobody can see or change.
+  // What is being added: a perfume, an inspired perfume, a gift set, bakhoor or a
+  // body lotion. The inspired range, bakhoor and body lotion are stored as
+  // categories, so choosing one sets that; choosing anything else takes it back to
+  // an ordinary scent family (the form's default), rather than leaving a gift set
+  // or a perfume carrying an "Inspired", "Bakhoor" or "BodyLotion" category nobody
+  // can see or change.
   const kind = productKind({ category: values.category, isSet: values.isSet });
 
   function chooseKind(next: ProductKind) {
     setValues((v) => ({
       ...v,
       isSet: next === "set",
-      category: next === "bakhoor" ? BAKHOOR_CATEGORY : v.category === BAKHOOR_CATEGORY ? "Fresh" : v.category,
+      category:
+        next === "bakhoor"
+          ? BAKHOOR_CATEGORY
+          : next === "lotion"
+            ? LOTION_CATEGORY
+            : next === "inspired"
+              ? INSPIRED_CATEGORY
+              : KIND_CATEGORIES.includes(v.category)
+                ? "Fresh"
+                : v.category,
     }));
   }
 
@@ -751,6 +776,8 @@ export function ProductForm({
       bestseller: values.bestseller,
       signature: values.signature,
       isNew: values.isNew,
+      // null (not undefined) when blank, so clearing the box removes the priority.
+      priority: values.priority.trim() ? Number(values.priority) : null,
       isSet: values.isSet,
       setItems: values.isSet ? setItems : [],
       sizes: values.sizes.map((s, i) => ({
@@ -821,16 +848,18 @@ export function ProductForm({
             step="01"
             title="Basics"
             description="What the product is called and how it's grouped."
-            issues={sectionIssues("name", "tagline", "slug", "fullName")}
+            issues={sectionIssues("name", "tagline", "slug", "fullName", "priority")}
           >
             <div>
               <span className="text-xs font-medium text-ink-soft">What are you adding?</span>
-              <div className="mt-1.5 grid grid-cols-3 border border-line text-xs font-semibold uppercase tracking-[0.08em]">
+              <div className="mt-1.5 grid grid-cols-2 border border-line text-xs font-semibold uppercase tracking-[0.08em] sm:grid-cols-5">
                 {(
                   [
                     ["perfume", "Single perfume"],
+                    ["inspired", "Inspired"],
                     ["set", "Gift set"],
                     ["bakhoor", "Bakhoor"],
+                    ["lotion", "Body lotion"],
                   ] as const
                 ).map(([value, label]) => (
                   <button
@@ -851,10 +880,22 @@ export function ProductForm({
                   Several items sold together at one price. You&apos;ll list what&apos;s inside the box under Story.
                 </p>
               )}
+              {kind === "inspired" && (
+                <p className="mt-2 text-xs text-ink-soft">
+                  A perfume from the Inspired range. It shows under the Inspired tab in the shop, not under
+                  Perfumes. It has a concentration and fragrance notes like any perfume.
+                </p>
+              )}
               {kind === "bakhoor" && (
                 <p className="mt-2 text-xs text-ink-soft">
                   Bakhoor and other incense. It shows under the Bakhoor tab in the shop. It is sold by weight, so
                   pick gm, kg or tola next to each size.
+                </p>
+              )}
+              {kind === "lotion" && (
+                <p className="mt-2 text-xs text-ink-soft">
+                  Body lotion. It shows under the Body Lotions tab in the shop. It is sold by volume, so pick ml
+                  next to each size.
                 </p>
               )}
             </div>
@@ -879,9 +920,10 @@ export function ProductForm({
               </Field>
               {/* A set has no single scent family or concentration; the
                   storefront labels it "Gift Set" wherever these would show.
-                  Bakhoor has neither either, and is chosen above rather than here. */}
+                  Bakhoor and body lotion have neither either, and are chosen above
+                  rather than here. The inspired range is a line of its own, chosen
+                  above too, but its perfumes do have a concentration. */}
               {kind === "perfume" && (
-              <>
               <Field label="Category">
                 <select
                   required
@@ -889,13 +931,15 @@ export function ProductForm({
                   onChange={(e) => update("category", e.target.value as ProductFormValues["category"])}
                   className="mt-1.5 min-h-11 w-full border border-line bg-transparent px-3.5 py-2.5 text-base outline-none transition-colors focus:border-ink sm:text-sm"
                 >
-                  {CATEGORIES.filter((c) => c !== BAKHOOR_CATEGORY).map((c) => (
+                  {CATEGORIES.filter((c) => !KIND_CATEGORIES.includes(c)).map((c) => (
                     <option key={c} value={c}>
                       {categoryLabel(c)}
                     </option>
                   ))}
                 </select>
               </Field>
+              )}
+              {(kind === "perfume" || kind === "inspired") && (
               <Field label="Concentration">
                 <select
                   required
@@ -910,7 +954,6 @@ export function ProductForm({
                   ))}
                 </select>
               </Field>
-              </>
               )}
               <Field label="Brand color" className="sm:col-span-2">
                 <div className="mt-1.5 flex items-center gap-3">
@@ -958,6 +1001,27 @@ export function ProductForm({
                 New
               </label>
             </div>
+            {/* Keeps a product at the front of every list it is in, however many
+                products, new arrivals or best sellers are added after it. */}
+            <Field label="Priority (optional)" className="block pb-5" error={errors.priority}>
+              <Input
+                type="number"
+                inputMode="numeric"
+                className="block max-w-[10rem]"
+                min={1}
+                max={999}
+                step={1}
+                aria-invalid={bad("priority")}
+                value={values.priority}
+                onChange={(e) => update("priority", e.target.value)}
+                placeholder="e.g. 1"
+              />
+              <p className="mt-1.5 text-xs text-ink-soft">
+                Leave empty for a normal product. A number keeps this product at the front of the shop
+                and of the New Arrivals, Best Sellers and Signature rows, even as new products are added.
+                1 comes first, then 2, 3… Products with the same number show newest first.
+              </p>
+            </Field>
             <div className="border-t border-line pt-4">
               <button
                 type="button"

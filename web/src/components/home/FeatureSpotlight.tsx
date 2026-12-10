@@ -1,4 +1,5 @@
 import { NEW_ARRIVALS_COUNT, getProductsNewestFirst } from "@/lib/products";
+import { comparePriority } from "@/lib/shop-filters";
 import { isOnSale } from "@/components/product/StrikePrice";
 import { FeatureSpotlightCarousel } from "@/components/home/FeatureSpotlightCarousel";
 
@@ -21,9 +22,12 @@ export async function FeatureSpotlight() {
 
   const ordered = products
     .map((product, index) => ({ product, rank: rank(product, index), index }))
-    // Equal ranks fall back to position, i.e. newest first, rather than leaning
-    // on the sort being stable.
-    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    // Prioritised products lead, whichever group they would otherwise be in. Equal
+    // ranks fall back to position, i.e. newest first, rather than leaning on the
+    // sort being stable. (The rank above is worked out from the newest-first
+    // position before this reorders anything, so priority cannot make an old
+    // product count as new.)
+    .sort((a, b) => comparePriority(a.product, b.product) || a.rank - b.rank || a.index - b.index)
     .map(({ product }) => product);
 
   return <FeatureSpotlightCarousel products={ordered} />;

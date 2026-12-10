@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { getProductsNewestFirst } from "@/lib/products";
+import { priorityFirst } from "@/lib/shop-filters";
 import { formatPrice } from "@/lib/format";
 import { Reveal } from "@/components/motion/Reveal";
 import { HorizontalScroller } from "@/components/ui/HorizontalScroller";
@@ -10,7 +11,8 @@ import { StrikePrice } from "@/components/product/StrikePrice";
 
 export async function BestSellers() {
   const products = await getProductsNewestFirst();
-  const picks = products.filter((p) => p.bestseller);
+  // Prioritised best sellers lead the row, however many are added after them.
+  const picks = priorityFirst(products.filter((p) => p.bestseller));
 
   if (picks.length === 0) return null;
 

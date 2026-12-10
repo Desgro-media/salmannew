@@ -45,6 +45,8 @@ export const productInputSchema = z.object({
   bestseller: z.boolean().optional(),
   signature: z.boolean().optional(),
   isNew: z.boolean().optional(),
+  // 1 is the very front; null clears it. See the Product model's comment.
+  priority: z.number().int().min(1).max(999).nullable().optional(),
   isActive: z.boolean().optional(),
   isSet: z.boolean().optional(),
   setItems: setItemsSchema.optional(),

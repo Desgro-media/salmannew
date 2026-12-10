@@ -185,7 +185,7 @@ Give accurate details and keep your password private. You are responsible for or
 We try to describe and photograph our products accurately. Colours and packaging may look different on your screen, or change over time. Scent is personal and can smell different from one person to another.
 
 ## Using our products safely
-- Perfumes and oils are for external use only. Try a small amount on your skin first, and stop if you notice irritation. If you have allergies or sensitive skin, ask a doctor.
+- Perfumes, oils and body lotions are for external use only. Try a small amount on your skin first, and stop if you notice irritation. If you have allergies or sensitive skin, ask a doctor.
 - Keep them away from your eyes and from broken skin.
 - Alcohol-based perfumes catch fire easily. Keep them away from flames and heat.
 - Bakhoor is made to be burned. Use a heat-safe burner on a steady surface, keep the room ventilated, never leave it unattended, and keep it away from children, pets and anything that can catch fire.

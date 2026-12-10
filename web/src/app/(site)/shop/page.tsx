@@ -12,7 +12,7 @@ import {
 
 export const metadata: Metadata = {
   title: "Shop — Salman Perfumes",
-  description: "Browse all six Salman Perfumes eaux de parfum.",
+  description: "Browse Salman Perfumes: eaux de parfum, the Inspired range, gift sets, bakhoor and body lotions.",
 };
 
 export default async function ShopPage({

@@ -27,6 +27,17 @@ enum Category {
   // product has exactly one "what is it" value. The admin form picks it through
   // its "What are you adding?" control rather than the scent-family dropdown.
   Bakhoor
+  // Likewise not a scent family: body lotion is a skin-care product that happens
+  // to be scented. Same arrangement as Bakhoor above — its own shop tab, chosen
+  // in the admin form's "What are you adding?" control. Spelled as one word
+  // because enum members must be plain identifiers; the UI shows "Body Lotion"
+  // via categoryLabel() in src/lib/shop-filters.ts.
+  BodyLotion
+  // The shop's "Inspired" range: perfumes made to echo another fragrance. A line
+  // like Prive rather than a scent family, so it lives in this column and has its
+  // own shop tab. It is still a perfume (concentration, notes, spray), which is
+  // why the admin form keeps those fields for it.
+  Inspired
 }
 
 // Storefront values the shop owner changes without a deploy. One row, always
@@ -130,6 +141,13 @@ model Product {
   // derived from the category so the shop owner picks what's in it — it used to
   // mean "anything that isn't Privé", which no one could change.
   signature     Boolean       @default(false)
+  // Pins a product to the front. Empty (null) means no priority; a number puts it
+  // ahead of every product without one, lowest number first (1 is the very front),
+  // and equal numbers keep the usual newest-first order. Applied wherever the
+  // storefront lists products: the shop's default order, and the New Arrivals,
+  // Best Sellers and Signature rows. It changes the order only, never which
+  // products a list contains.
+  priority      Int?
   isNew         Boolean       @default(false)
   isArchived    Boolean       @default(false)
   // Off = taken off sale (e.g. out of stock): hidden from the shop and the

@@ -55,9 +55,11 @@ export default async function ProductPage({
   // The size the page opens on, and so the price a visitor sees first.
   const openingSize = product.sizes[0];
 
-  // A bakhoor listing has no spray to describe, and may have no fragrance notes
-  // either; an empty Top / Heart / Base pyramid would just be three blank rows.
-  const isBakhoor = productKind(product) === "bakhoor";
+  // Bakhoor and body lotion have no spray to describe, and may have no fragrance
+  // notes either; an empty Top / Heart / Base pyramid would just be three blank
+  // rows. A lotion gets its own usage text below; bakhoor gets none. Inspired
+  // perfumes are perfumes, so they are described like one.
+  const kind = productKind(product);
   const hasNotes = product.notes.top.length + product.notes.heart.length + product.notes.base.length > 0;
 
   return (
@@ -140,7 +142,15 @@ export default async function ProductPage({
                   ))}
                 </span>
               </AccordionItem>
-              {!isBakhoor && (
+              {kind === "lotion" && (
+                <AccordionItem title="How to Use">
+                  Smooth onto clean, dry skin and massage in until absorbed. Best
+                  used after a bath or shower. For external use only; keep away
+                  from your eyes and from broken skin, and stop using it if it
+                  irritates.
+                </AccordionItem>
+              )}
+              {(kind === "perfume" || kind === "inspired" || kind === "set") && (
                 <AccordionItem title="How to Apply">
                   Spray on pulse points — wrists, neck, behind the ears. Eau de
                   Parfum concentration lasts 6–8 hours; avoid rubbing the skin

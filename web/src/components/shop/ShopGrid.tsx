@@ -13,6 +13,7 @@ import {
   SHOP_TYPES,
   matchesPriceBand,
   matchesShopFilter,
+  comparePriority,
   matchesShopType,
   priceBandLabel,
   productFromPrice,
@@ -75,11 +76,16 @@ export function ShopGrid({
     );
 
     // Featured is the catalogue's own order — newest first — but grouped: gift
-    // sets, then perfumes, then bakhoor. The sort is stable, so inside each group
+    // sets, then perfumes, then the inspired range, then bakhoor, then body lotions. The sort is stable, so inside each group
     // that newest-first order is untouched. Only Featured is grouped: asking for
     // price order is an explicit request, and honouring it means a gift set does
     // not jump the queue just for being a gift set.
-    if (sort === "Featured") return [...kept].sort((a, b) => shopGroupRank(a) - shopGroupRank(b));
+    // Prioritised products come before even that grouping, so a pinned product
+    // is the first thing in whichever tab is open. Price order ignores priority,
+    // for the same reason it ignores the grouping.
+    if (sort === "Featured") {
+      return [...kept].sort((a, b) => comparePriority(a, b) || shopGroupRank(a) - shopGroupRank(b));
+    }
 
     const direction = sort === "PriceAsc" ? 1 : -1;
     return [...kept].sort(
@@ -89,7 +95,7 @@ export function ShopGrid({
 
   const narrowed = type !== "All" || band !== "Any" || active !== "All";
 
-  // A tab nothing has been added to yet (Bakhoor, before its first product) is not
+  // A tab nothing has been added to yet (Inspired, Bakhoor or Body Lotions, before its first product) is not
   // the same as filters that happen to rule everything out: telling the visitor to
   // "try a wider price band" there would be nonsense.
   const tabIsEmpty = active !== "All" && !products.some((p) => matchesShopFilter(p, active));
